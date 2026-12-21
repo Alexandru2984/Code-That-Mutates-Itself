@@ -43,8 +43,8 @@ defmodule EvolvingMinds.MixProject do
   defp deps do
     [
       {:evolving_minds_core, path: "../evolving_minds_core"},
-      {:phoenix, "~> 1.7.14"},
-      {:phoenix_html, "~> 3.3"},
+      {:phoenix, "~> 1.8.19"},
+      {:phoenix_html, "~> 4.4"},
       {:phoenix_live_reload, "~> 1.2", only: :dev},
       {:phoenix_live_view, "~> 1.0"},
       {:floki, ">= 0.30.0", only: :test},
@@ -53,7 +53,7 @@ defmodule EvolvingMinds.MixProject do
       {:tailwind, "~> 0.2", runtime: Mix.env() == :dev},
       {:heroicons,
        github: "tailwindlabs/heroicons",
-       tag: "v2.1.1",
+       tag: "v2.2.0",
        sparse: "optimized",
        app: false,
        compile: false,
@@ -62,7 +62,7 @@ defmodule EvolvingMinds.MixProject do
       {:telemetry_metrics, "~> 1.0"},
       {:telemetry_poller, "~> 1.0"},
       {:jason, "~> 1.2"},
-      {:dns_cluster, "~> 0.1.1"},
+      {:dns_cluster, "~> 0.3.1"},
       {:bandit, "~> 1.5"}
     ]
   end
