@@ -170,8 +170,7 @@ defmodule EvolvingMindsWeb.TreeLive do
             Meet the ancestors. Follow their descendants. Discover how a world remembers.
           </p><div class="tree-totals">
             <span><strong>{@total}</strong> minds recorded</span><span><strong>{@alive}</strong> alive</span><span><strong>{@total -
-              @alive}</strong>
-            past lives</span>
+              @alive}</strong> past lives</span>
           </div>
         </section>
         <section :if={@families != []} class="dynasty-overview" aria-labelledby="families-heading">
