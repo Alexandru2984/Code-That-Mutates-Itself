@@ -69,7 +69,6 @@ if config_env() == :prod do
   config :evolving_minds, EvolvingMindsWeb.Endpoint,
     url: [host: host, port: 443, scheme: "https"],
     check_origin: check_origin,
-    force_ssl: [hsts: true, rewrite_on: [:x_forwarded_proto]],
     http: [
       ip: ip,
       port: port,
