@@ -70,6 +70,26 @@ jobs:
           mix compile --warnings-as-errors
           mix assets.deploy
           mix release --overwrite
+      - name: Verify the production release starts behind the HTTPS proxy
+        if: matrix.project == 'evolving_minds'
+        env:
+          PHX_SERVER: 'true'
+          PHX_HOST: example.test
+          PHX_BIND_IP: 127.0.0.1
+          PORT: '4001'
+          SECRET_KEY_BASE: ci-only-placeholder-not-a-production-secret-0123456789abcdefghijklmnopqrstuvwxyz
+        run: |
+          _build/prod/rel/evolving_minds/bin/evolving_minds start &
+          release_pid=$!
+          trap 'kill "$release_pid" 2>/dev/null || true; wait "$release_pid" || true' EXIT
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent --max-time 2 -H 'Host: example.test' -H 'X-Forwarded-Proto: https' http://127.0.0.1:4001/healthz >/dev/null; then
+              exit 0
+            fi
+            kill -0 "$release_pid" || exit 1
+            sleep 1
+          done
+          exit 1
       - name: Validate deployment scripts
         if: matrix.project == 'evolving_minds'
         run: bash -n ../deploy/*.sh
