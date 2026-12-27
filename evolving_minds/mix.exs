@@ -44,6 +44,7 @@ defmodule EvolvingMinds.MixProject do
     [
       {:evolving_minds_core, path: "../evolving_minds_core"},
       {:phoenix, "~> 1.8.19"},
+      {:plug, "~> 1.21.0"},
       {:phoenix_html, "~> 4.4"},
       {:phoenix_live_reload, "~> 1.2", only: :dev},
       {:phoenix_live_view, "~> 1.0"},
