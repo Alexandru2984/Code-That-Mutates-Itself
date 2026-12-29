@@ -30,12 +30,6 @@ defmodule EvolvingMindsWeb do
     end
   end
 
-  def channel do
-    quote do
-      use Phoenix.Channel
-    end
-  end
-
   def controller do
     quote do
       use Phoenix.Controller,
@@ -50,16 +44,7 @@ defmodule EvolvingMindsWeb do
 
   def live_view do
     quote do
-      use Phoenix.LiveView,
-        layout: {EvolvingMindsWeb.Layouts, :app}
-
-      unquote(html_helpers())
-    end
-  end
-
-  def live_component do
-    quote do
-      use Phoenix.LiveComponent
+      use Phoenix.LiveView, layout: {EvolvingMindsWeb.Layouts, :screen}
 
       unquote(html_helpers())
     end
@@ -80,9 +65,6 @@ defmodule EvolvingMindsWeb do
 
   defp html_helpers do
     quote do
-      # HTML escaping functionality
-      import Phoenix.HTML
-      # Core UI components and translation
       import EvolvingMindsWeb.CoreComponents
 
       # Shortcut for generating JS commands

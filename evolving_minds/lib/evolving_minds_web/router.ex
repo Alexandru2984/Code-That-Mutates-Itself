@@ -47,6 +47,8 @@ defmodule EvolvingMindsWeb.Router do
     live_session :public, on_mount: [{EvolvingMindsWeb.PublicAccess, :throttle}] do
       live "/", WorldLive
       live "/tree", TreeLive
+      live "/chronicle", ChronicleLive
+      live "/guide", GuideLive
     end
   end
 
@@ -55,11 +57,14 @@ defmodule EvolvingMindsWeb.Router do
 
     get "/healthz", HealthController, :show
     get "/api/world", WorldController, :export
+    get "/api/minds/:id", WorldController, :mind
+    get "/api/chronicle", WorldController, :chronicle
   end
 
   scope "/", EvolvingMindsWeb do
     get "/robots.txt", DiscoveryController, :robots
     get "/sitemap.xml", DiscoveryController, :sitemap
+    get "/feed.xml", DiscoveryController, :feed
   end
 
   scope "/", EvolvingMindsWeb do

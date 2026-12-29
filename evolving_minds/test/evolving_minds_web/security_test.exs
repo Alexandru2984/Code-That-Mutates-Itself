@@ -76,10 +76,10 @@ defmodule EvolvingMindsWeb.SecurityTest do
     end)
 
     {:ok, first, _} = live(conn, "/")
-    assert render_click(first, "spawn_mind", %{}) =~ "A new mind awakens"
-    assert render_click(first, "spawn_mind", %{}) =~ "A new mind awakens"
+    assert render_click(first, "spawn_mind", %{}) =~ "You released"
+    assert render_click(first, "spawn_mind", %{}) =~ "You released"
     {:ok, second, _} = live(conn, "/")
-    assert render_click(second, "spawn_mind", %{}) =~ "needs a moment"
+    assert render_click(second, "spawn_mind", %{}) =~ "two minds a minute"
   end
 
   describe "budget identity" do

@@ -1,8 +1,8 @@
 import {test,expect} from '@playwright/test'
 
 test('product pages fit mobile, tablet and desktop without horizontal scrolling',async({page})=>{
-  for(const path of ['/','/tree','/lab']){
-    await page.goto(path);if(path==='/lab')await expect(page.locator('input[name=seed]')).toBeEnabled();else await expect(page.locator('.phx-connected')).toBeVisible();
+  for(const path of ['/','/tree','/chronicle','/guide','/lab','/busy','/no-such-page']){
+    await page.goto(path);if(path==='/lab')await expect(page.locator('input[name=seed]')).toBeEnabled();else if(['/busy','/no-such-page'].includes(path))await expect(page.locator('h1')).toBeVisible();else await expect(page.locator('.phx-connected')).toBeVisible();
     for(const width of [360,390,768,1440,1920]){
       await page.setViewportSize({width,height:900});
       expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
@@ -15,11 +15,10 @@ test('watchlist survives reload and dossier links are shareable and keyboard acc
   const card=page.locator('.mind-card').first(),id=await card.getAttribute('id');
   await card.locator('.star-button').click();await expect(card.locator('.star-button')).toHaveAttribute('aria-pressed','true');
   await page.reload();await expect(page.locator(`#${id} .star-button`)).toHaveAttribute('aria-pressed','true');
-  await page.locator(`#${id}`).getByRole('button',{name:'Details',exact:false}).click();await expect(page).toHaveURL(/mind=/);
-  await expect(page.locator('#entity-detail')).toBeVisible();await page.keyboard.press('Escape');await expect(page.locator('#entity-detail')).toHaveCount(0);
-  await page.getByRole('button',{name:'Field guide',exact:false}).click();await expect(page.locator('#field-guide-dialog')).toBeVisible();
+  await page.locator(`#${id}`).locator('h3 a').click();await expect(page).toHaveURL(/mind=/);
+  await expect(page.locator('#entity-detail')).toBeVisible();
   await page.keyboard.press('Tab');expect(await page.evaluate(()=>!!document.activeElement.closest('[role=dialog]'))).toBe(true);
-  await page.keyboard.press('Escape');await expect(page.locator('#field-guide-dialog')).toHaveCount(0);
+  await page.keyboard.press('Escape');await expect(page.locator('#entity-detail')).toHaveCount(0);
 });
 
 test('a live energy update moves cards to their correct sorted DOM positions',async({page})=>{
@@ -43,7 +42,7 @@ test('social network links and genealogy search lead to real dossiers',async({pa
 
 test('dynasty summaries focus retained families and combine with genealogy filters',async({page},testInfo)=>{
   await page.goto('/tree');await expect(page.locator('.dynasty-card')).toHaveCount(3);
-  await page.locator('.dynasty-card').first().getByRole('button',{name:'Explore this family',exact:false}).click();
+  await page.locator('.dynasty-card').first().getByRole('button',{name:'Show this family'}).click();
   await expect(page.locator('.family-focus')).toContainText('Showing the family');await expect(page.locator('.ancestry-row')).toHaveCount(1);
   await page.locator('#tree-search').fill('not-present');await expect(page.locator('.ancestry-row')).toHaveCount(0);
   await page.locator('#tree-search').fill('');await expect(page.locator('.ancestry-row')).toHaveCount(1);
@@ -51,4 +50,39 @@ test('dynasty summaries focus retained families and combine with genealogy filte
   await expect(page.locator('.ancestry-row')).toHaveCount(8);
   await page.setViewportSize({width:360,height:900});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   await page.locator('.dynasty-overview').screenshot({path:testInfo.outputPath('dynasties-mobile.png')});
+});
+
+test('the pond opens a mind on tap, rearranges itself and stays still on request',async({page})=>{
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.goto('/');await expect(page.locator('.phx-connected')).toBeVisible();const canvas=page.locator('#habitat canvas');await expect(canvas).toBeVisible();
+  const picture=()=>canvas.evaluate(el=>el.toDataURL());
+  await page.waitForTimeout(500);const still=await picture();await page.waitForTimeout(700);expect(await picture()).toBe(still);
+  const temper=page.locator('[data-arrange=temper]');await temper.click();await expect(temper).toHaveAttribute('aria-pressed','true');await expect(page.locator('[data-arrange=roam]')).toHaveAttribute('aria-pressed','false');
+  await expect.poll(picture).not.toBe(still);
+  // In the temper arrangement the most aggressive mind is the rightmost one, so scan from there.
+  const box=await canvas.boundingBox();let opened=false;
+  for(let x=box.width-30;x>box.width/2&&!opened;x-=30)for(let y=80;y<box.height-90&&!opened;y+=30){
+    await page.mouse.click(box.x+x,box.y+y);opened=page.url().includes('mind=')
+  }
+  await expect(page).toHaveURL(/mind=/);await expect(page.locator('#entity-detail')).toBeVisible();
+});
+
+test('predictions stay in the browser and can be reviewed',async({page})=>{
+  await page.goto('/');await page.locator('.mind-card h3 a').first().click();
+  const guess=page.locator('[data-guess=long]');await guess.click();await expect(guess).toHaveAttribute('aria-pressed','true');
+  expect(await page.evaluate(()=>Object.keys(localStorage).some(key=>key.startsWith('evolving-minds:predictions')))).toBe(true);
+  await page.reload();await expect(page.locator('[data-guess=long]')).toHaveAttribute('aria-pressed','true');
+});
+
+test('a mind can be saved as a picture',async({page})=>{
+  await page.goto('/');await page.locator('.mind-card h3 a').first().click();
+  const pending=page.waitForEvent('download');await page.getByRole('button',{name:'Save picture'}).click();const download=await pending;
+  expect(download.suggestedFilename()).toMatch(/\.png$/);
+});
+
+test('the guide and the chronicle answer without leaving the page',async({page})=>{
+  await page.goto('/guide');await expect(page.locator('.phx-connected')).toBeVisible();
+  await page.locator('#meeting select').selectOption('attack');await page.locator('#meeting input[name="meeting[aggression]"]').fill('80');
+  await expect(page.locator('#outcomes')).toContainText('always attacks');
+  await page.goto('/chronicle');await expect(page.locator('.phx-connected')).toBeVisible();await page.getByRole('button',{name:'Last 7 days'}).click();await expect(page).toHaveURL(/range=week/);
 });

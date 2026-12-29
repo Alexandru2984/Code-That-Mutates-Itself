@@ -7,6 +7,8 @@ defmodule EvolvingMindsWeb.OfflineAssets do
       %{url: "/offline", kind: "shell"},
       %{url: Endpoint.static_path("/assets/app.css"), kind: "style"},
       %{url: Endpoint.static_path("/assets/offline_lab.js"), kind: "script"},
+      %{url: Endpoint.static_path("/fonts/jost.woff2"), kind: "font"},
+      %{url: Endpoint.static_path("/fonts/atkinson-hyperlegible-next.woff2"), kind: "font"},
       %{url: Endpoint.static_path("/images/favicon.svg"), kind: "image"},
       %{url: Endpoint.static_path("/images/app-icon-192.png"), kind: "image"},
       %{url: Endpoint.static_path("/images/app-icon-512.png"), kind: "image"},
@@ -34,12 +36,12 @@ defmodule EvolvingMindsWeb.OfflineAssets do
       short_name: "Minds",
       lang: "en",
       description:
-        "Explore a living digital world and run private artificial-life experiments offline.",
-      start_url: "/lab",
+        "Watch digital minds live, meet and evolve, and run private experiments offline.",
+      start_url: "/",
       scope: "/",
       display: "standalone",
-      background_color: "#0b1012",
-      theme_color: "#0b1012",
+      background_color: "#8fd3c7",
+      theme_color: "#8fd3c7",
       icons:
         for(
           size <- [192, 512],
@@ -50,7 +52,7 @@ defmodule EvolvingMindsWeb.OfflineAssets do
             purpose: "any maskable"
           }
         ),
-      shortcuts: [%{name: "Private lab", url: "/lab"}, %{name: "Live observatory", url: "/"}]
+      shortcuts: [%{name: "Evolution lab", url: "/lab"}, %{name: "Chronicle", url: "/chronicle"}]
     }
   end
 end

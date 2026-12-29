@@ -9,7 +9,7 @@ defmodule EvolvingMindsWeb.Genealogy do
   """
   use GenServer
 
-  alias EvolvingMinds.{Ancestry, World}
+  alias EvolvingMinds.{Ancestry, StateStore}
   alias EvolvingMindsWeb.{Dynasties, Observatory}
 
   @max_age_ms 5_000
@@ -34,20 +34,36 @@ defmodule EvolvingMindsWeb.Genealogy do
     GenServer.call(__MODULE__, {:page, Map.merge(@defaults, filters), opts[:fresh] == true})
   end
 
+  @doc "Median lifetime in seconds of the recorded minds that died, or `nil`."
+  def median_life, do: GenServer.call(__MODULE__, :median_life)
+
   @impl true
   def init(_), do: {:ok, nil}
 
   @impl true
   def handle_call({:page, filters, fresh}, _from, index) do
-    index =
-      if fresh or is_nil(index) or now() - index.built_at > @max_age_ms, do: build(), else: index
-
+    index = if fresh, do: build(), else: current(index)
     {:reply, project(index, filters), index}
   end
 
+  def handle_call(:median_life, _from, index) do
+    index = current(index)
+    {:reply, index.median_life, index}
+  end
+
+  defp current(nil), do: build()
+  defp current(index), do: if(now() - index.built_at > @max_age_ms, do: build(), else: index)
+
   defp build do
-    living = MapSet.new(World.get_all_entities())
-    records = Enum.map(Ancestry.all(), &Map.put(&1, :alive, MapSet.member?(living, &1.id)))
+    living = Map.new(StateStore.get_all_states(), &{&1.id, Map.take(&1, [:traits, :energy])})
+
+    records =
+      Enum.map(Ancestry.all(), fn record ->
+        record
+        |> Map.put(:alive, is_map_key(living, record.id))
+        |> Map.merge(Map.get(living, record.id, %{}))
+      end)
+
     names = Map.new(records, &{&1.id, &1.name})
     records = Enum.map(records, &Map.put(&1, :parent_name, names[&1.parent_id]))
 
@@ -58,9 +74,14 @@ defmodule EvolvingMindsWeb.Genealogy do
       forest: forest(records),
       families: Dynasties.summarize(records),
       total: length(records),
-      alive: Enum.count(records, & &1.alive)
+      alive: Enum.count(records, & &1.alive),
+      median_life:
+        median(for(%{died_at: at} = r when is_integer(at) <- records, do: at - r.born_at))
     }
   end
+
+  defp median([]), do: nil
+  defp median(ages), do: ages |> Enum.sort() |> Enum.at(div(length(ages), 2)) |> max(0)
 
   defp project(index, filters) do
     query = String.downcase(filters.query)

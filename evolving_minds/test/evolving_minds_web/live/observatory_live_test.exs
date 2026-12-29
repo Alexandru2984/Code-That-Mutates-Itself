@@ -97,15 +97,14 @@ defmodule EvolvingMindsWeb.ObservatoryLiveTest do
     assert StateStore.get_state(id).energy == 100
   end
 
-  test "deep links open a dossier and map and leader views are interactive", %{conn: conn} do
+  test "deep links open a dossier and the leaders view lists minds", %{conn: conn} do
     id = mind("LinkedMind")
-    {:ok, view, html} = live(conn, "/?mind=#{id}")
-    assert html =~ "Mind Dossier"
+    {:ok, view, _html} = live(conn, "/?mind=#{id}")
+    assert has_element?(view, "#entity-detail #dossier-title", "LinkedMind")
+    assert page_title(view) =~ "LinkedMind"
     render_click(view, "close_entity", %{})
-    render_click(view, "set_view", %{"view" => "map"})
-    assert has_element?(view, ".map-mind[phx-value-id='#{id}']")
     render_click(view, "set_view", %{"view" => "leaders"})
-    assert has_element?(view, ".ranking")
+    assert has_element?(view, ".ranking", "LinkedMind")
   end
 
   test "world export is public data and contains no behavior functions or private tallies", %{
@@ -126,9 +125,9 @@ defmodule EvolvingMindsWeb.ObservatoryLiveTest do
     send(view.pid, {:world_update, snapshot})
     render_click(view, "set_view", %{"view" => "network"})
     assert has_element?(view, "#social-network .network-node", "NetworkAlpha")
-    assert has_element?(view, "#social-network .connection-list", "6 memories")
+    assert has_element?(view, "#social-network .connection-list", "6")
     view |> form("#filter-form", filters: %{query: "NetworkAlpha"}) |> render_change()
     refute has_element?(view, "#social-network .network-node")
-    assert render(view) =~ "No connections in this selection"
+    assert render(view) =~ "No meetings in this selection"
   end
 end

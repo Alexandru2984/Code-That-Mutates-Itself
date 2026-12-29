@@ -4,6 +4,7 @@ defmodule EvolvingMindsWeb.Observatory do
   @sorts ~w(energy_desc energy_asc aggression_desc curiosity_desc generation_desc oldest)
   @tribes ~w(all solari umbra)
   @statuses ~w(all thriving critical descendants)
+  @event_types ~w(stories all death reproduction birth mutation epoch_change migration)
 
   def filters(params) when is_map(params) do
     %{
@@ -13,6 +14,12 @@ defmodule EvolvingMindsWeb.Observatory do
       status: allowed(params["status"], @statuses, "all")
     }
   end
+
+  def event_type(value), do: allowed(value, @event_types, "stories")
+
+  def events(events, "all"), do: events
+  def events(events, "stories"), do: Enum.reject(events, &(&1.type == :mutation))
+  def events(events, type), do: Enum.filter(events, &(to_string(&1.type) == type))
 
   def visible(entities, filters, watched, only_watched) do
     query = String.downcase(filters.query)
@@ -69,7 +76,7 @@ defmodule EvolvingMindsWeb.Observatory do
 
     shown
     |> Enum.map(fn {generation, count} ->
-      %{generation: generation, count: count, height: round(count / largest * 100)}
+      %{label: "#{generation}", count: count, height: round(count / largest * 100)}
     end)
   end
 
@@ -94,8 +101,10 @@ defmodule EvolvingMindsWeb.Observatory do
            id: id,
            name: living[id].name,
            tribe: living[id].tribe,
-           x: 300 + 215 * :math.cos(angle),
-           y: 180 + 125 * :math.sin(angle)
+           x: Float.round(300 + 250 * :math.cos(angle), 1),
+           y: Float.round(200 + 160 * :math.sin(angle), 1),
+           # Names go outside the circle, away from the lines.
+           label: if(:math.sin(angle) < -0.1, do: -18, else: 28)
          }}
       end)
 
@@ -106,6 +115,17 @@ defmodule EvolvingMindsWeb.Observatory do
   def personality(%{curiosity: c}) when c >= 0.6, do: "Explorer"
   def personality(%{aggression: a}) when a < 0.3, do: "Diplomat"
   def personality(_), do: "Balancer"
+
+  def percent(share), do: round(share * 100)
+
+  @doc "A whole number with thousands separators."
+  def count(number) do
+    number
+    |> Integer.to_string()
+    |> String.reverse()
+    |> String.replace(~r/(\d{3})(?=\d)/, "\\1,")
+    |> String.reverse()
+  end
 
   def age(seconds) when seconds >= 3600,
     do: "#{div(seconds, 3600)}h #{div(rem(seconds, 3600), 60)}m"

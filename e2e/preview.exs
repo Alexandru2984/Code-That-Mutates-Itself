@@ -3,10 +3,11 @@ Application.put_env(:evolving_minds_core, :persistence, false)
 Application.put_env(:evolving_minds_core, :start_evolution, false)
 Application.put_env(:evolving_minds_core, :cycle_epochs, false)
 
+port = String.to_integer(System.get_env("E2E_PORT", "4003"))
 config = Application.fetch_env!(:evolving_minds, EvolvingMindsWeb.Endpoint)
 Application.put_env(:evolving_minds, EvolvingMindsWeb.Endpoint, Keyword.merge(config,
-  server: true, http: [ip: {127, 0, 0, 1}, port: 4003],
-  url: [host: "127.0.0.1", port: 4003], check_origin: ["http://127.0.0.1:4003"]))
+  server: true, http: [ip: {127, 0, 0, 1}, port: port],
+  url: [host: "127.0.0.1", port: port], check_origin: ["http://127.0.0.1:#{port}"]))
 {:ok, _} = Application.ensure_all_started(:evolving_minds)
 EvolvingMinds.World.pause()
 for {name, i} <- Enum.with_index(~w(Aurelian Nyx Solenne Vesper Orion Lyra Caelum Nova)) do
@@ -18,5 +19,5 @@ ids = EvolvingMinds.World.get_all_entities()
 for [a, b] <- Enum.chunk_every(ids, 2), do: EvolvingMinds.Memory.remember(a, {:greet, b})
 send(EvolvingMinds.Stats, :collect)
 EvolvingMinds.Stats.get_history()
-IO.puts("Preview ready on loopback port 4003; persistence disabled")
+IO.puts("Preview ready on loopback port #{port}; persistence disabled")
 Process.sleep(:infinity)

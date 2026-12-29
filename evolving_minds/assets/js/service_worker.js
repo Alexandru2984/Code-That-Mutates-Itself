@@ -3,7 +3,7 @@ const CACHE=__OFFLINE_CACHE__
 const RESOURCES=__OFFLINE_RESOURCES__
 const PREFIX='evolving-minds-offline-'
 const resources=new Map(RESOURCES.map(item=>[new URL(item.url,self.location.origin).href,item]))
-const publicPages=new Set(['/','/tree','/lab','/offline'])
+const publicPages=new Set(['/','/tree','/chronicle','/guide','/lab','/offline'])
 let preparing=null
 
 async function validatedResponse(item){
@@ -15,7 +15,7 @@ async function validatedResponse(item){
     if(item.kind==='shell'){
       if(!type.startsWith('text/html')||response.headers.get('x-offline-shell')!=='1'||response.headers.get('x-offline-version')!==CACHE)throw Error('Offline shell version mismatch')
     }else{
-      const valid=item.kind==='style'?type.startsWith('text/css'):item.kind==='script'?/^(?:text|application)\/javascript/.test(type):item.kind==='manifest'?type.startsWith('application/manifest+json'):type.startsWith('image/')
+      const valid=item.kind==='style'?type.startsWith('text/css'):item.kind==='script'?/^(?:text|application)\/javascript/.test(type):item.kind==='manifest'?type.startsWith('application/manifest+json'):item.kind==='font'?type.startsWith('font/woff2'):type.startsWith('image/')
       if(!valid)throw Error('Unexpected offline resource type')
     }
     const reader=response.clone().body.getReader(),decoder=new TextDecoder();let size=0,text=''

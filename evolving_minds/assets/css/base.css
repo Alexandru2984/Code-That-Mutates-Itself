@@ -1,0 +1,138 @@
+/* A pond-life poster: flat colour, dark outlines, no shadows or gradients.
+   Creature and pond colours are custom properties because the canvas reads them. */
+@font-face { font-family: Jost; src: url("/fonts/jost.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "Atkinson Hyperlegible Next"; src: url("/fonts/atkinson-hyperlegible-next.woff2") format("woff2"); font-weight: 200 800; font-display: swap; }
+
+:root {
+  color-scheme: light dark;
+  --page: #ffffff;
+  --panel: #e9f4f1;
+  --ink: #0b2a33;
+  --soft: #45606a;
+  --line: #b9cfcd;
+  --link: #3f2fa0;
+  --action: #ffc93c;
+  --action-ink: #0b2a33;
+  --danger: #b3261e;
+  --good: #17663a;
+
+  --outline: #0b2a33;
+  --solari: #ff7a2f;
+  --solari-pale: #ffe0cc;
+  --umbra: #5a48c0;
+  --umbra-pale: #dcd7f7;
+  --pond: #8fd3c7;
+  --pond-ink: #0b2a33;
+
+  /* Checked for colour-blind separation and contrast on --page. */
+  --series-solari: #d9480f;
+  --series-umbra: #4a3aa8;
+  --series-third: #1a8a4f;
+  --series-aggression: #b5305f;
+  --series-curiosity: #0b7fa8;
+  --series-ink: #0b2a33;
+
+  --head: Jost, "Century Gothic", Futura, sans-serif;
+  --text: "Atkinson Hyperlegible Next", "Segoe UI", system-ui, sans-serif;
+  --gutter: clamp(1rem, 4vw, 3.5rem);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #0a2027;
+    --panel: #0e2c34;
+    --ink: #e8f3f1;
+    --soft: #a3bec0;
+    --line: #2b4c54;
+    --link: #c3baff;
+    --danger: #ff9d94;
+    --good: #7fd6a2;
+
+    --outline: #06181f;
+    --solari: #ff9550;
+    --solari-pale: #84492a;
+    --umbra: #a597ff;
+    --umbra-pale: #4a4288;
+    --pond: #0f4a50;
+    --pond-ink: #eef7f5;
+
+    --series-solari: #e8772e;
+    --series-umbra: #8d7ff0;
+    --series-third: #2ea36a;
+    --series-aggression: #e0668f;
+    --series-curiosity: #2f9fc8;
+    --series-ink: #e8f3f1;
+  }
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; scroll-padding-top: 5rem; }
+html.has-dialog { overflow: hidden; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 1.0625rem/1.55 var(--text); overflow-wrap: break-word; }
+h1, h2, h3, h4 { margin: 0; font-family: var(--head); font-weight: 600; line-height: 1.12; letter-spacing: -0.01em; text-wrap: balance; }
+h1 { font-size: clamp(2.4rem, 1.6rem + 3.6vw, 4.5rem); font-weight: 500; letter-spacing: -0.025em; }
+h2 { font-size: clamp(1.6rem, 1.35rem + 1vw, 2.2rem); font-weight: 500; }
+h3 { font-size: 1.2rem; }
+p, ul, ol, dl, figure { margin: 0; }
+ul, ol { padding: 0; list-style: none; }
+dd { margin: 0; }
+a { color: var(--link); text-underline-offset: 0.18em; text-decoration-thickness: 1px; }
+a:hover { text-decoration-thickness: 2px; }
+strong { font-weight: 700; }
+button, input, select, output { font: inherit; color: inherit; }
+button, summary, select { cursor: pointer; }
+[hidden] { display: none !important; }
+[inert] { opacity: 0.6; }
+:focus-visible { outline: 3px solid var(--link); outline-offset: 2px; }
+[role=dialog]:focus, [tabindex="-1"]:focus { outline: none; }
+.habitat :focus-visible { outline-color: var(--pond-ink); }
+
+.page { max-width: 78rem; margin: 0 auto; padding: clamp(1.75rem, 5vw, 4rem) var(--gutter) 3rem; display: grid; gap: clamp(2.5rem, 6vw, 4.5rem); }
+.page > *, .page section { min-width: 0; }
+.page-head { display: grid; gap: 1rem; }
+.page-head p { max-width: 46rem; font-size: 1.2rem; line-height: 1.5; }
+.heading-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem 1.5rem; margin-bottom: 1.25rem; }
+.quiet { color: var(--soft); }
+.fine { color: var(--soft); font-size: 0.9375rem; }
+.notice { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; align-items: center; justify-content: space-between; padding: 0.875rem 1.125rem; background: var(--panel); border-left: 6px solid var(--action); }
+.empty-state { display: grid; justify-items: start; gap: 0.75rem; padding: 2rem 0; }
+
+.skip-link { position: absolute; left: 1rem; top: -5rem; z-index: 100; padding: 0.75rem 1rem; background: var(--ink); color: var(--page); }
+.skip-link:focus { top: 1rem; }
+
+.site-header { display: flex; align-items: center; justify-content: space-between; gap: 1.5rem; padding: 0.625rem var(--gutter); }
+.brand { display: inline-flex; align-items: center; gap: 0.625rem; min-height: 2.75rem; color: inherit; font: 600 1.3rem/1 var(--head); letter-spacing: -0.01em; text-decoration: none; white-space: nowrap; }
+.brand-mark { width: 2.25rem; height: 2.25rem; color: var(--outline); fill: var(--outline); }
+@media (prefers-color-scheme: dark) { .brand-mark { color: var(--ink); } }
+.site-nav { display: flex; gap: 0.25rem; }
+.site-nav a { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 0.875rem; color: inherit; text-decoration: none; border-bottom: 3px solid transparent; }
+.site-nav a:hover { border-color: var(--line); }
+.site-nav a[aria-current=page] { border-color: var(--solari); font-weight: 700; }
+.tab-bar { display: none; }
+
+.icon { width: 1.375rem; height: 1.375rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+.site-footer { display: grid; gap: 1.25rem; padding: 2.5rem var(--gutter); background: var(--panel); }
+.site-footer p { max-width: 40rem; }
+.site-footer nav { display: flex; flex-wrap: wrap; gap: 0.25rem 1.5rem; }
+.site-footer a { display: inline-flex; align-items: center; min-height: 2.75rem; }
+
+.toasts { position: fixed; z-index: 60; right: 1rem; top: 1rem; display: grid; gap: 0.5rem; width: min(26rem, calc(100vw - 2rem)); }
+.toast { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.75rem; padding: 0.875rem 1rem; background: var(--ink); color: var(--page); border-left: 8px solid var(--solari); animation: arrive 0.25s ease-out; }
+.toast-error { border-color: var(--danger); }
+.toast button { display: grid; place-items: center; flex: none; width: 2rem; height: 2rem; margin: -0.25rem -0.375rem 0 0; padding: 0; background: none; border: 0; }
+@keyframes arrive { from { transform: translateY(-0.75rem); opacity: 0; } }
+
+@media (max-width: 48rem) {
+  body { padding-bottom: calc(4rem + env(safe-area-inset-bottom)); }
+  .site-nav:not(.site-nav-always) { display: none; }
+  .tab-bar { position: fixed; z-index: 40; inset: auto 0 0; display: grid; grid-template-columns: repeat(5, 1fr); padding-bottom: env(safe-area-inset-bottom); background: var(--page); border-top: 2px solid var(--ink); }
+  .tab-bar a { display: grid; justify-items: center; align-content: center; gap: 0.125rem; min-height: 3.75rem; color: var(--soft); font-size: 0.8125rem; line-height: 1.1; text-decoration: none; }
+  .tab-bar a[aria-current=page] { color: var(--ink); font-weight: 700; box-shadow: inset 0 4px 0 var(--solari); }
+  .toasts { top: auto; bottom: calc(4.75rem + env(safe-area-inset-bottom)); }
+}
+@media (max-width: 30rem) { .site-nav-always a { padding: 0 0.5rem; } .site-header:has(.site-nav-always) { flex-wrap: wrap; } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}

@@ -17,7 +17,7 @@ defmodule EvolvingMindsWeb.OfflineControllerTest do
     refute body =~ "csrf-token"
     refute body =~ "data-phx-session"
     refute body =~ "/assets/app.js"
-    assert body =~ "Your lab works without a connection"
+    assert body =~ "This lab works without a connection"
     assert body =~ "offline_lab"
     assert get_resp_header(first, "x-offline-shell") == ["1"]
     assert get_resp_header(first, "x-offline-version") == [OfflineAssets.cache_id()]
@@ -28,7 +28,7 @@ defmodule EvolvingMindsWeb.OfflineControllerTest do
   test "manifest references real install icons and limits the app to this origin", %{conn: conn} do
     conn = get(conn, "/manifest.webmanifest")
     data = conn.resp_body |> Jason.decode!()
-    assert data["start_url"] == "/lab"
+    assert data["start_url"] == "/"
     assert data["scope"] == "/"
     assert data["display"] == "standalone"
 
@@ -63,7 +63,7 @@ defmodule EvolvingMindsWeb.OfflineControllerTest do
     assert get_resp_header(conn, "cdn-cache-control") == ["no-store"]
     assert get_resp_header(conn, "service-worker-allowed") == ["/"]
     assert conn.resp_cookies == %{}
-    assert length(OfflineAssets.resources()) == 7
+    assert length(OfflineAssets.resources()) == 9
 
     refute Enum.any?(
              OfflineAssets.resources(),

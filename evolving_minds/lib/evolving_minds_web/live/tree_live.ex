@@ -1,11 +1,11 @@
 defmodule EvolvingMindsWeb.TreeLive do
   use EvolvingMindsWeb, :live_view
-  alias EvolvingMindsWeb.Genealogy
+  alias EvolvingMindsWeb.{Genealogy, Observatory}
 
   @impl true
   def mount(_params, _session, socket) do
-    {:ok, socket |> assign(page_title: "Dynasties & Genealogy") |> load(Genealogy.defaults()),
-     layout: {EvolvingMindsWeb.Layouts, :screen}}
+    {:ok,
+     socket |> assign(page_title: "Dynasties and family trees") |> load(Genealogy.defaults())}
   end
 
   @impl true
@@ -44,182 +44,153 @@ defmodule EvolvingMindsWeb.TreeLive do
   @impl true
   def render(assigns) do
     ~H"""
-    <div class="observatory">
-      <header class="site-header">
-        <a href="/" class="brand"><span
-          class="brand-mark"
-          aria-hidden="true"
-        >◎</span><span>Evolving <strong>Minds</strong><small>THE LIVING OBSERVATORY</small></span></a><nav aria-label="Main navigation">
-          <.link navigate={~p"/"}>Observatory</.link><.link navigate={~p"/tree"} class="nav-active">Dynasties</.link>
-          <.link navigate={~p"/lab"}>Evolution Lab</.link>
-        </nav><span class="connection-state"><i></i>Ancestry book</span>
+    <.site_header current="/tree" />
+    <main id="main-content" class="page">
+      <header class="page-head">
+        <h1>Dynasties</h1>
+        <p>
+          Every mind that ever lived here is written down with its parent, up to the latest 2,000 lives. The book now holds {Observatory.count(
+            @book.total
+          )} of them, and {@book.alive} are still alive.
+        </p>
       </header>
-      <main id="main-content" class="observatory-main tree-main">
-        <section class="tree-intro">
-          <p class="eyebrow">EVERY LIFE LEAVES A TRACE</p><h1>The Dynasties</h1><p>
-            Meet the ancestors. Follow their descendants. Discover how a world remembers.
-          </p><div class="tree-totals">
-            <span><strong>{@book.total}</strong> minds recorded</span><span><strong>{@book.alive}</strong>
-            alive</span><span><strong>{@book.total -
-              @book.alive}</strong> past lives</span>
-          </div>
-        </section>
-        <section
-          :if={@book.families != []}
-          class="dynasty-overview"
-          aria-labelledby="families-heading"
-        >
-          <div class="section-heading">
-            <h2 id="families-heading">Living legacies</h2><span>{@book.family_count} retained families</span>
-          </div>
-          <p class="muted">
-            Families with the most living members appear first. Counts include only the retained history, including each family's earliest known mind.
-          </p>
-          <div class="dynasty-grid">
-            <article :for={family <- @book.families} class="panel dynasty-card">
-              <p class="eyebrow">
-                {if family.alive > 0, do: "LIVING LINEAGE", else: "REMEMBERED LINEAGE"}
-              </p><h3>{family.name}</h3>
-              <dl>
-                <div>
-                  <dt>Living members</dt><dd>{family.alive}</dd>
-                </div><div>
-                  <dt>Recorded lives</dt><dd>{family.total}</dd>
-                </div><div>
-                  <dt>Highest generation</dt><dd>{family.max_generation}</dd>
-                </div>
-              </dl>
-              <p :if={family.incomplete} class="muted">
-                An earlier ancestor is no longer in the retained book.
-              </p><p :if={family.cyclic} class="muted">
-                A loop was found in this family's legacy records.
-              </p>
-              <button
-                class="button button-quiet"
-                phx-click="focus_family"
-                phx-value-id={family.id}
-                aria-pressed={to_string(@book.filters.family_id == family.id)}
-              >Explore this family →</button>
-            </article>
-          </div>
-        </section>
-        <section class="panel genealogy-panel" aria-labelledby="book-heading">
-          <div class="section-heading">
-            <h2 id="book-heading">The ancestry book</h2><button
-              class="button button-quiet"
-              phx-click="refresh"
-            >↻ Refresh</button>
-          </div><p class="muted">
-            Last refreshed {Calendar.strftime(@book.refreshed_at, "%H:%M:%S")} UTC. The book keeps up to 2,000 recent records; older ancestors may be pruned.
-          </p>
-          <div class="explore-toolbar">
-            <div class="view-tabs" role="group" aria-label="Genealogy view">
-              <button
-                phx-click="view"
-                phx-value-view="recent"
-                class={if @book.filters.view == "recent", do: "active"}
-                aria-pressed={to_string(@book.filters.view == "recent")}
-              >Recent lives</button><button
-                phx-click="view"
-                phx-value-view="family"
-                class={if @book.filters.view == "family", do: "active"}
-                aria-pressed={to_string(@book.filters.view == "family")}
-              >Family tree</button>
-            </div><span class="muted">{@book.matches} matches</span>
-          </div>
-          <form id="tree-filter-form" phx-change="filter" phx-submit="filter" class="tree-filters">
-            <div>
-              <label class="sr-only" for="tree-search">Search ancestry by name or ID</label><input
-                id="tree-search"
-                type="search"
-                name="filters[query]"
-                value={@book.filters.query}
-                maxlength="100"
-                placeholder="Search name or ID"
-                phx-debounce="250"
-              />
-            </div><div>
-              <label class="sr-only" for="tree-life">Life status</label><select
-                id="tree-life"
-                name="filters[life]"
-              ><option
-                :for={
-                  {v, label} <- [
-                    {"all", "All lives"},
-                    {"alive", "Living minds"},
-                    {"dead", "Past lives"}
-                  ]
-                }
-                value={v}
-                selected={@book.filters.life == v}
-              >
-                {label}
-              </option></select>
-            </div><div>
-              <label class="sr-only" for="tree-tribe">Tribe</label><select
-                id="tree-tribe"
-                name="filters[tribe]"
-              ><option
-                :for={{v, label} <- [{"all", "All tribes"}, {"solari", "Solari"}, {"umbra", "Umbra"}]}
-                value={v}
-                selected={@book.filters.tribe == v}
-              >
-                {label}
-              </option></select>
-            </div>
-          </form>
-          <div :if={@book.family} class="family-focus" role="status">
+      <section :if={@book.families != []} class="dynasty-overview" aria-labelledby="families-heading">
+        <h2 id="families-heading">The strongest families today</h2>
+        <div class="dynasty-grid">
+          <article :for={family <- @book.families} class="dynasty-card">
+            <.mind_figure mind={%{id: family.id, tribe: family.tribe}} />
+            <h3>House of {family.name}</h3>
             <p>
-              Showing the family of <strong>{@book.family.name}</strong>
-              · {@book.family.total} retained lives. Search and filters apply within this family.
-            </p><button phx-click="clear_family" class="text-button">Show all families</button>
-          </div>
-          <div class="ancestry-rows">
-            <article
-              :for={{r, depth} <- @book.rows}
-              class={"ancestry-row #{if r.alive, do: "is-alive"}"}
-              style={"--depth: #{min(depth, 4)}"}
-            >
-              <span class={"ancestry-dot #{if r.alive, do: "alive-dot"}"} aria-hidden="true"></span><div class="ancestry-identity">
-                <h3>
-                  <.link navigate={~p"/?#{[mind: r.id]}"}>{r.name || String.slice(r.id, 0, 8)}</.link><span class={
-                    to_string(r.tribe)
-                  }>{r.tribe}</span>
-                </h3><p>
-                  <%= if r.parent_id do %>
-                    Child of
-                    <.link navigate={~p"/?#{[mind: r.parent_id]}"}>{r.parent_name ||
-                      String.slice(r.parent_id, 0, 8)}</.link>
-                  <% else %>
-                    First of its line
-                  <% end %>
-                </p>
-              </div><span class="ancestry-generation">Gen {r.generation}</span><span class={"ancestry-status #{if r.alive, do: "cool"}"}>{if r.alive,
-                do: "Alive",
-                else: r.cause || "Past life"}</span>
-            </article>
-          </div>
-          <div :if={@book.rows == []} class="empty-state">
-            <h3>No records match</h3><p>The book is empty or your filters exclude every mind.</p>
-          </div>
-          <nav class="pagination" aria-label="Ancestry pages">
+              <strong>{family.alive}</strong>
+              alive of {family.total} recorded, up to generation {family.max_generation}.
+              <span :if={family.incomplete}>Its older ancestors have left the book.</span>
+              <span :if={family.cyclic}>Its oldest records contradict each other.</span>
+            </p>
             <button
-              class="button button-quiet"
-              phx-click="page"
-              phx-value-direction="previous"
-              disabled={@book.filters.page == 1}
-            >← Previous</button><span>Page {@book.filters.page} of {@book.pages}</span><button
-              class="button button-quiet"
-              phx-click="page"
-              phx-value-direction="next"
-              disabled={@book.filters.page >= @book.pages}
-            >Next →</button>
-          </nav>
-        </section><footer class="site-footer">
-          <span>EVOLVING MINDS · THE ANCESTRY BOOK</span><.link navigate={~p"/"}>Return to the living world ↗</.link>
-        </footer>
-      </main>
-    </div>
+              type="button"
+              class="button"
+              phx-click={
+                JS.push("focus_family", value: %{id: family.id})
+                |> JS.dispatch("minds:scroll", to: "#book")
+              }
+              aria-pressed={to_string(@book.filters.family_id == family.id)}
+              aria-label={"Show this family, House of #{family.name}"}
+            >Show this family</button>
+          </article>
+        </div>
+      </section>
+      <section id="book" aria-labelledby="book-heading">
+        <div class="heading-row">
+          <h2 id="book-heading">The ancestry book</h2>
+          <.switch
+            event="view"
+            param="view"
+            label="Order of the book"
+            value={@book.filters.view}
+            options={[{"recent", "Latest lives"}, {"family", "Family tree"}]}
+          />
+        </div>
+        <form id="tree-filter-form" class="filters" phx-change="filter" phx-submit="filter">
+          <div class="field field-wide">
+            <label for="tree-search">Search by name or ID</label>
+            <input
+              id="tree-search"
+              type="search"
+              name="filters[query]"
+              value={@book.filters.query}
+              maxlength="100"
+              autocomplete="off"
+              phx-debounce="250"
+            />
+          </div>
+          <.choice
+            id="tree-life"
+            name="filters[life]"
+            label="Status"
+            value={@book.filters.life}
+            options={[{"all", "Any"}, {"alive", "Alive"}, {"dead", "Dead"}]}
+          />
+          <.choice
+            id="tree-tribe"
+            name="filters[tribe]"
+            label="Tribe"
+            value={@book.filters.tribe}
+            options={[{"all", "Both"}, {"solari", "Solari"}, {"umbra", "Umbra"}]}
+          />
+        </form>
+        <div class="list-status">
+          <p role="status">
+            {Observatory.count(@book.matches)} {if @book.matches == 1, do: "record", else: "records"}
+          </p>
+          <button type="button" class="text-button" phx-click="refresh">Refresh</button>
+        </div>
+        <div :if={@book.family} class="notice family-focus" role="status">
+          <p>
+            Showing the family of <strong>{@book.family.name}</strong>, {@book.family.total} lives.
+          </p>
+          <button type="button" class="text-button" phx-click="clear_family">Show all families</button>
+        </div>
+        <ol class="ancestry-rows">
+          <li
+            :for={{r, depth} <- @book.rows}
+            class="ancestry-row"
+            data-alive={r.alive}
+            style={"--depth: #{min(depth, 6)}"}
+          >
+            <.mind_figure mind={r} />
+            <div class="ancestry-identity">
+              <h3>
+                <.link navigate={~p"/?#{[mind: r.id]}"}>{r.name || String.slice(r.id, 0, 8)}</.link>
+              </h3>
+              <p>
+                <.tribe tribe={r.tribe} /> generation {r.generation},
+                <%= if r.parent_id do %>
+                  child of
+                  <.link navigate={~p"/?#{[mind: r.parent_id]}"}>{r.parent_name ||
+                    String.slice(r.parent_id, 0, 8)}</.link>
+                <% else %>
+                  first of its line
+                <% end %>
+              </p>
+            </div>
+            <p class="ancestry-status">{status(r)}</p>
+          </li>
+        </ol>
+        <div :if={@book.rows == []} class="empty-state">
+          <h3>No records match</h3>
+          <p>Try another name, status or tribe.</p>
+        </div>
+        <nav :if={@book.pages > 1} class="pagination" aria-label="Pages of the ancestry book">
+          <button
+            type="button"
+            class="button"
+            phx-click="page"
+            phx-value-direction="previous"
+            disabled={@book.filters.page == 1}
+          >Previous</button>
+          <span>Page {@book.filters.page} of {@book.pages}</span>
+          <button
+            type="button"
+            class="button"
+            phx-click="page"
+            phx-value-direction="next"
+            disabled={@book.filters.page >= @book.pages}
+          >Next</button>
+        </nav>
+      </section>
+    </main>
+    <.site_footer />
     """
   end
+
+  defp status(%{alive: true}), do: "Alive"
+
+  defp status(%{died_at: at, born_at: born} = record) when is_integer(at),
+    do: "#{cause(record.cause)} at #{Observatory.age(max(at - born, 0))}"
+
+  defp status(_), do: "Dead"
+
+  defp cause(:killed), do: "Slain"
+  defp cause(:exhaustion), do: "Exhausted"
+  defp cause(_), do: "Died"
 end

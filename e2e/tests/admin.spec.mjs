@@ -1,6 +1,6 @@
 import {test,expect} from '@playwright/test'
 
-test.use({httpCredentials:{username:'admin',password:'secret',origin:'http://127.0.0.1:4003'}})
+test.use({httpCredentials:{username:'admin',password:'secret',origin:`http://127.0.0.1:${process.env.E2E_PORT||4003}`}})
 
 test('LiveDashboard connects under strict CSP with nonce-authorized inline scripts',async({page})=>{
   const errors=[];page.on('pageerror',error=>errors.push(error.message));

@@ -17,8 +17,7 @@ defmodule EvolvingMindsWeb.AdminLive do
   def mount(_params, _session, socket) do
     if connected?(socket), do: WorldPublisher.subscribe()
 
-    {:ok, socket |> assign(:page_title, "World Administration") |> refresh(),
-     layout: {EvolvingMindsWeb.Layouts, :screen}}
+    {:ok, socket |> assign(:page_title, "World administration") |> refresh()}
   end
 
   @impl true
@@ -88,8 +87,14 @@ defmodule EvolvingMindsWeb.AdminLive do
   @impl true
   def handle_event("save_snapshot", _params, socket) do
     case Persistence.save_now() do
-      :ok -> {:noreply, put_flash(socket, :info, "World snapshot saved.")}
-      error -> {:noreply, put_flash(socket, :error, "Snapshot failed: #{inspect(error)}")}
+      :ok ->
+        {:noreply, put_flash(socket, :info, "World snapshot saved.")}
+
+      {:error, :empty_world} ->
+        {:noreply, put_flash(socket, :error, "Not saved: the world is empty.")}
+
+      error ->
+        {:noreply, put_flash(socket, :error, "Snapshot failed: #{inspect(error)}")}
     end
   end
 
@@ -116,113 +121,116 @@ defmodule EvolvingMindsWeb.AdminLive do
   @impl true
   def render(assigns) do
     ~H"""
-    <div class="observatory admin-page">
-      <header class="site-header">
-        <a href="/" class="brand"><span
-          class="brand-mark"
-          aria-hidden="true"
-        >◎</span><span>Evolving <strong>Minds</strong><small>WORLD ADMINISTRATION</small></span></a><nav aria-label="Administration navigation">
-          <a href="/admin/dashboard">LiveDashboard</a><a href="/">← Observatory</a>
-        </nav>
+    <header class="site-header">
+      <a href="/" class="brand">Evolving Minds</a>
+      <nav class="site-nav site-nav-always" aria-label="Administration navigation">
+        <a href="/admin/world" aria-current="page">World</a>
+        <a href="/admin/dashboard">LiveDashboard</a>
+        <a href="/">Observatory</a>
+      </nav>
+    </header>
+    <main id="main-content" class="page">
+      <header class="page-head">
+        <h1>World administration</h1>
+        <p>
+          Everything here changes the shared world for everybody and is written to the server log.
+        </p>
       </header>
-      <main id="main-content" class="observatory-main admin-main">
-        <section class="tree-intro">
-          <p class="eyebrow">God mode enabled</p><h1>World Administration</h1><p>
-            Manage the shared world and check the safety of its stored history.
-          </p>
-        </section>
-        <section class="world-metrics" aria-label="Simulation status">
+      <section class="key-figures" aria-label="Simulation status">
+        <dl>
           <div>
-            <span class="metric-label">Population</span><strong>{@population}<small>/ 50</small></strong><span>living minds</span>
-          </div><div>
-            <span class="metric-label">Status</span><strong>{if @paused, do: "Paused", else: "Running"}</strong><span>shared simulation</span>
-          </div><div>
-            <span class="metric-label">Epoch</span><strong>{String.capitalize(to_string(@epoch))}</strong><span>current environment</span>
-          </div><div>
-            <span class="metric-label">Births / Deaths</span><strong>{@all_time.births}
-            <small>/ {@all_time.deaths}</small></strong><span>recorded lives</span>
+            <dt>Status</dt><dd><strong>{if @paused, do: "Paused", else: "Running"}</strong></dd>
+          </div>
+          <div>
+            <dt>Population</dt><dd><strong>{@population}</strong> minds</dd>
+          </div>
+          <div>
+            <dt>Weather</dt><dd><strong>{String.capitalize(to_string(@epoch))}</strong></dd>
+          </div>
+          <div>
+            <dt>Births</dt><dd><strong>{@all_time.births}</strong></dd>
+          </div>
+          <div>
+            <dt>Deaths</dt><dd><strong>{@all_time.deaths}</strong></dd>
+          </div>
+        </dl>
+      </section>
+      <section aria-labelledby="operations-heading">
+        <h2 id="operations-heading">Persistence & recovery</h2>
+        <div class="operations-grid">
+          <article
+            :for={
+              {key, label, explanation} <- [
+                {:snapshot, "World snapshot", "Written about every 30 seconds."},
+                {:local_backup, "Local backup", "Verified gzip archive on this server."},
+                {:offsite, "Encrypted offsite backup", "Google Drive copy, verified by download."}
+              ]
+            }
+            id={"operation-#{key}"}
+          >
+            <h3>{label}</h3>
+            <strong class={"operation-status status-#{@operations[key].status}"}>{status_label(
+              @operations[key].status
+            )}</strong>
+            <p :if={is_integer(@operations[key].age)}>
+              Last {if key == :offsite, do: "verified", else: "written"} {EvolvingMindsWeb.Observatory.age(
+                @operations[key].age
+              )} ago
+            </p>
+            <p :if={is_nil(@operations[key].age)}>No usable timestamp available.</p>
+            <p class="fine">{explanation}</p>
+          </article>
+        </div>
+        <p class="fine">
+          Expected freshness: 2 minutes for snapshots, 30 hours for local archives, 8 hours for verified offsite copies. These checks do not send alerts.
+        </p>
+      </section>
+      <div class="admin-controls">
+        <section>
+          <h2>Simulation</h2>
+          <p>Pausing freezes actions and reproduction for everyone.</p>
+          <div class="button-row">
+            <button :if={!@paused} type="button" phx-click="pause" class="button">Pause World</button>
+            <button :if={@paused} type="button" phx-click="resume" class="button button-primary">Resume World</button>
+            <button type="button" phx-click="spawn" phx-value-count="1" class="button">Spawn 1</button>
+            <button type="button" phx-click="spawn" phx-value-count="5" class="button">Spawn 5</button>
+            <button type="button" phx-click="save_snapshot" class="button">Save Snapshot</button>
           </div>
         </section>
-        <section class="panel admin-operations" aria-labelledby="operations-heading">
-          <div class="section-heading">
-            <h2 id="operations-heading">Persistence & recovery</h2><span>freshness checks</span>
-          </div><div class="operations-grid">
-            <article
-              :for={
-                {key, label, explanation} <- [
-                  {:snapshot, "World snapshot", "Written about every 30 seconds."},
-                  {:local_backup, "Local backup", "Verified gzip archive on this VPS."},
-                  {:offsite, "Encrypted offsite backup", "Google Drive copy, verified by download."}
-                ]
-              }
-              id={"operation-#{key}"}
-            >
-              <h3>{label}</h3><strong class={"operation-status status-#{@operations[key].status}"}>{status_label(
-                @operations[key].status
-              )}</strong><p :if={is_integer(@operations[key].age)}>
-                Last {if key == :offsite, do: "verified", else: "written"} {EvolvingMindsWeb.Observatory.age(
-                  @operations[key].age
-                )} ago
-              </p><p :if={is_nil(@operations[key].age)}>No usable timestamp available.</p><small>{explanation}</small>
-            </article>
-          </div><p class="muted">
-            Freshness thresholds: 2 minutes for snapshots, 30 hours for local archives, 8 hours for verified offsite copies. An error or overdue copy needs attention; these checks do not send external alerts.
-          </p>
+        <section>
+          <h2>Weather</h2>
+          <p>The new cost of acting applies to the whole population at once.</p>
+          <.switch
+            event="set_epoch"
+            param="epoch"
+            label="Weather"
+            value={to_string(@epoch)}
+            options={
+              for epoch <- Environment.epochs(),
+                  do: {to_string(epoch), String.capitalize(to_string(epoch))}
+            }
+          />
         </section>
-        <div class="admin-controls-grid">
-          <section class="panel">
-            <h2>Simulation controls</h2><p class="muted">
-              Pausing freezes actions and reproduction for everyone.
-            </p><div class="admin-actions">
-              <button :if={!@paused} phx-click="pause" class="button button-quiet">Ⅱ Pause World</button><button
-                :if={@paused}
-                phx-click="resume"
-                class="button button-primary"
-              >▶ Resume World</button><button
-                phx-click="spawn"
-                phx-value-count="1"
-                class="button button-quiet"
-              >Spawn 1</button><button
-                phx-click="spawn"
-                phx-value-count="5"
-                class="button button-quiet"
-              >Spawn 5</button><button phx-click="save_snapshot" class="button button-quiet">Save Snapshot</button>
-            </div>
-          </section><section class="panel">
-            <h2>Choose the environment</h2><p class="muted">
-              The new energy cost applies to the whole population.
-            </p><div class="admin-actions">
-              <button
-                :for={epoch <- EvolvingMinds.Environment.epochs()}
-                phx-click="set_epoch"
-                phx-value-epoch={epoch}
-                class={"button #{if epoch == @epoch, do: "button-primary", else: "button-quiet"}"}
-                aria-pressed={to_string(epoch == @epoch)}
-              >{String.capitalize(to_string(epoch))}</button>
-            </div>
-          </section>
-        </div>
-        <section class="panel admin-terminate">
-          <h2>Terminate a mind</h2><p class="muted">
-            This ends its life in the shared world and records the cause in the ancestry book.
-          </p><form id="kill-form" phx-submit="kill">
-            <label for="kill-id">Full entity ID</label><div>
+        <section>
+          <h2>Terminate a mind</h2>
+          <p>Ends its life and records the cause in the ancestry book.</p>
+          <form id="kill-form" phx-submit="kill">
+            <div class="field">
+              <label for="kill-id">Full entity ID</label>
               <input
                 id="kill-id"
                 type="text"
                 name="kill[id]"
                 maxlength="128"
                 required
-                placeholder="Full entity id"
-              /><button type="submit" class="button button-quiet">Terminate</button>
+                autocomplete="off"
+              />
             </div>
+            <button type="submit" class="button button-danger">Terminate</button>
           </form>
         </section>
-        <footer class="site-footer">
-          <span>EVOLVING MINDS · ADMINISTRATION</span><a href="/">Return to the living world ↗</a>
-        </footer>
-      </main>
-    </div>
+      </div>
+    </main>
     """
   end
 end

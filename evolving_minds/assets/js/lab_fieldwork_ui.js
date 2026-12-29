@@ -6,16 +6,16 @@ export function mountFieldwork(hook){
   const root=hook.el;let active=null,choosing=false,completed={},awarded=new Set(),storageWarning=false
   try{completed=readCompleted(localStorage)}catch(error){hook.notice(error.message)}
   const cards=root.querySelector('[data-mission-list]');cards.replaceChildren()
-  for(const [index,mission]of MISSIONS.entries()){
-    const card=node('article',undefined,'mission-card'),heading=node('h3',`${String(index+1).padStart(2,'0')} · ${mission.title}`)
-    const description=node('p',mission.description,'muted'),badge=node('span',completed[mission.id]?'✓ Completed locally':'Ready to explore','mission-badge');badge.dataset.missionBadge=mission.id
-    const start=node('button','Start mission','button button-quiet');start.type='button';start.dataset.missionStart=mission.id
+  for(const mission of MISSIONS){
+    const card=node('article',undefined,'mission-card'),heading=node('h3',mission.title)
+    const description=node('p',mission.description),badge=node('span',completed[mission.id]?'Completed':'Not tried yet','mission-badge');badge.dataset.missionBadge=mission.id
+    const start=node('button','Start mission','button');start.type='button';start.dataset.missionStart=mission.id
     card.append(heading,description,badge,start);cards.append(card)
   }
   const update=()=>{
     cards.hidden=!!active&&!choosing
     root.querySelector('[data-mission-choose]').textContent=choosing?'Hide mission choices':'Choose another mission'
-    for(const item of MISSIONS){const badge=root.querySelector(`[data-mission-badge="${item.id}"]`);badge.textContent=completed[item.id]||awarded.has(item.id)?'✓ Completed locally':active===item.id?'Exploring now':'Ready to explore'}
+    for(const item of MISSIONS){const badge=root.querySelector(`[data-mission-badge="${item.id}"]`);badge.textContent=completed[item.id]||awarded.has(item.id)?'Completed':active===item.id?'In progress':'Not tried yet'}
     const panel=root.querySelector('[data-active-mission]');panel.hidden=!active;if(!active)return
     const mission=MISSIONS.find(item=>item.id===active),progress=missionProgress(hook.world,active)
     root.querySelector('[data-mission-title]').textContent=mission.title
@@ -28,10 +28,10 @@ export function mountFieldwork(hook){
     if(progress.complete&&!awarded.has(active)){
       awarded.add(active)
       try{completed=completeMission(localStorage,active)}catch(error){if(!storageWarning){storageWarning=true;hook.notice(`Mission complete in this session. ${error.message||'Browser storage is unavailable.'}`)}}
-      root.querySelector(`[data-mission-badge="${active}"]`).textContent='✓ Completed locally'
+      root.querySelector(`[data-mission-badge="${active}"]`).textContent='Completed'
       if(!storageWarning)hook.notice(`Mission complete: ${mission.title}. Save this experiment to compare its strategy.`)
     }
-    root.querySelector('[data-mission-result]').textContent=progress.complete?'✓ All targets met in this experiment':completed[active]||awarded.has(active)?'Completed before · keep exploring another strategy':'Mission in progress'
+    root.querySelector('[data-mission-result]').textContent=progress.complete?'All targets met in this experiment':completed[active]||awarded.has(active)?'Completed before. Try another strategy.':'Mission in progress'
   }
   const start=id=>{
     const mission=MISSIONS.find(item=>item.id===id);if(!mission)return

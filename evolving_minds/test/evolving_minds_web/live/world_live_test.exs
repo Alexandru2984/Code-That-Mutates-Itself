@@ -28,11 +28,10 @@ defmodule EvolvingMindsWeb.WorldLiveTest do
     conn = get(conn, ~p"/")
     response = html_response(conn, 200)
 
-    assert response =~ "Evolving"
-    assert response =~ "AUTONOMOUS HEURISTIC SIMULATOR"
-    assert response =~ "Search name or entity ID"
-    assert response =~ "Energy high"
-    assert response =~ "Visible"
+    assert response =~ ~r/alive right now|empty for now/
+    assert response =~ "Search by name or ID"
+    assert response =~ "Most energy"
+    assert response =~ "Showing"
   end
 
   test "renders the world dashboard with entities", %{conn: conn} do
@@ -41,8 +40,7 @@ defmodule EvolvingMindsWeb.WorldLiveTest do
 
     {:ok, _view, html} = live(conn, "/")
 
-    assert html =~ "Evolving"
-    assert html =~ String.slice(id, 0, 8)
+    assert html =~ "entity-#{id}"
   end
 
   test "world updates re-render entity data", %{conn: conn} do
@@ -81,7 +79,7 @@ defmodule EvolvingMindsWeb.WorldLiveTest do
       |> render_change(%{"filters" => %{"query" => "no-such-entity", "sort" => "energy_desc"}})
 
     refute html =~ String.slice(id, 0, 8)
-    assert html =~ "No entities match"
+    assert html =~ "No minds match"
 
     html =
       view
@@ -116,13 +114,12 @@ defmodule EvolvingMindsWeb.WorldLiveTest do
 
     {:ok, view, _html} = live(conn, "/")
 
-    html = render_click(view, "select_entity", %{"id" => id})
-    assert html =~ "Mind Dossier"
-    assert html =~ "primordial spawn"
-    assert html =~ "Active Heuristic"
+    render_click(view, "select_entity", %{"id" => id})
+    assert has_element?(view, "#entity-detail", "First of its line")
+    assert has_element?(view, "#entity-detail .heuristic pre", "{:greet, sender_id}")
 
-    html = render_click(view, "close_entity", %{})
-    refute html =~ "Mind Dossier"
+    render_click(view, "close_entity", %{})
+    refute has_element?(view, "#entity-detail")
   end
 
   test "detail panel reports a death while open", %{conn: conn} do
@@ -130,7 +127,8 @@ defmodule EvolvingMindsWeb.WorldLiveTest do
     on_exit(cleanup)
 
     {:ok, view, _html} = live(conn, "/")
-    assert render_click(view, "select_entity", %{"id" => id}) =~ "Mind Dossier"
+    render_click(view, "select_entity", %{"id" => id})
+    assert has_element?(view, "#entity-detail .dossier-stats")
 
     DynamicSupervisor.terminate_child(EvolvingMinds.EntitySupervisor, pid)
     assert eventually(fn -> StateStore.get_state(id) == nil end)
@@ -139,28 +137,123 @@ defmodule EvolvingMindsWeb.WorldLiveTest do
     assert render(view) =~ "This mind has died"
   end
 
-  test "about modal explains the world and toggles", %{conn: conn} do
-    # Phrases unique to the modal body — the meta tags in <head> also
-    # mention the simulation, so assertions must not collide with them.
-    {:ok, view, html} = live(conn, "/")
-    refute html =~ "fleeing pacifist pays"
-
-    html = render_click(view, "toggle_about", %{})
-    assert html =~ "fleeing pacifist pays"
-    assert html =~ "frequency-dependent"
-
-    refute render_click(view, "toggle_about", %{}) =~ "fleeing pacifist pays"
-  end
-
-  test "sidebar shows charts and hall of fame", %{conn: conn} do
+  test "the page shows the population's shape and the all-time records", %{conn: conn} do
     {_id, _pid, cleanup} = spawn_test_entity("CHRT")
     on_exit(cleanup)
 
-    {:ok, _view, html} = live(conn, "/")
+    {:ok, view, _html} = live(conn, "/")
 
-    assert html =~ "Trait Distribution"
-    assert html =~ "Hall of Fame"
-    assert html =~ "Population"
+    assert has_element?(view, "#population-analysis .histogram", "Aggression")
+    assert has_element?(view, "#population-analysis [role=img][aria-label*='Generations alive']")
+    assert has_element?(view, ".records", "Highest generation")
+  end
+
+  test "votes for the next weather count once per visitor and can change", %{conn: conn} do
+    round = System.system_time(:millisecond) + 60_000
+    {:ok, view, _html} = live(conn, "/")
+    refute has_element?(view, ".votes")
+
+    forecast = %{votes: %{}, chances: %{abundance: 25, normal: 50, famine: 25}, changes_at: round}
+    send(view.pid, {:world_update, %{WorldPublisher.refresh() | forecast: forecast}})
+    assert has_element?(view, ".votes button[phx-value-epoch=famine]", "25%")
+
+    before = EvolvingMinds.Environment.forecast().votes
+    render_click(view, "vote", %{"epoch" => "famine"})
+    # Epochs do not cycle in tests, so the real forecast has nothing to vote on.
+    refute has_element?(view, ".votes")
+    render_click(view, "vote", %{"epoch" => "abundance"})
+    render_click(view, "vote", %{"epoch" => "meteor"})
+
+    votes = EvolvingMinds.Environment.forecast().votes
+    assert votes.abundance == before.abundance + 1
+    assert votes.famine == before.famine
+  end
+
+  test "followers hear about deaths and children of their minds", %{conn: conn} do
+    {id, _pid, cleanup} = spawn_test_entity("NEWS")
+    on_exit(cleanup)
+    {:ok, view, _html} = live(conn, "/")
+    render_click(view, "toggle_watch", %{"id" => id})
+
+    event = %{
+      type: :reproduction,
+      entity_id: "KID",
+      name: "Junior",
+      parent_id: id,
+      parent_name: "Senior",
+      generation: 2,
+      timestamp: DateTime.utc_now()
+    }
+
+    snapshot = WorldPublisher.refresh()
+    send(view.pid, {:world_update, %{snapshot | global_events: [event | snapshot.global_events]}})
+    assert has_element?(view, "#flash-info", "Senior had a child, Junior")
+
+    other = %{
+      type: :death,
+      entity_id: "STRANGER",
+      name: "Stranger",
+      cause: :exhaustion,
+      timestamp: DateTime.utc_now()
+    }
+
+    send(view.pid, {:world_update, %{snapshot | global_events: [other, event]}})
+    refute has_element?(view, "#flash-info", "Stranger")
+  end
+
+  test "predictions are resolved from the ancestry book", %{conn: conn} do
+    {id, pid, cleanup} = spawn_test_entity("FATE")
+    on_exit(cleanup)
+    {:ok, view, _html} = live(conn, "/")
+
+    render_hook(view, "fates", %{"ids" => [id, "never-existed", 5]})
+    assert_reply(view, %{fates: %{^id => %{alive: true}, "never-existed" => %{unknown: true}}})
+
+    GenServer.call(pid, :terminate_mind)
+
+    assert eventually(fn ->
+             match?(%{died_at: at} when is_integer(at), EvolvingMinds.Ancestry.get(id))
+           end)
+
+    assert eventually(fn -> StateStore.get_state(id) == nil end)
+    render_hook(view, "fates", %{"ids" => [id]})
+    assert_reply(view, %{fates: %{^id => %{alive: false, died_at: died_at}}})
+    assert is_integer(died_at)
+  end
+
+  test "the pond receives full descriptions once and only energy afterwards", %{conn: conn} do
+    {id, _pid, cleanup} = spawn_test_entity("POND")
+    on_exit(cleanup)
+    World.pause()
+    on_exit(fn -> World.resume() end)
+    snapshot = WorldPublisher.refresh()
+
+    {:ok, view, _html} = live(conn, "/")
+    assert_push_event(view, "habitat", %{fresh: fresh, minds: minds})
+    assert Enum.any?(fresh, &(hd(&1) == id))
+    assert [id, 100] in minds
+
+    encounter = %{id: id, sender_id: "SENDER", type: :greet, response: :share_knowledge}
+    send(view.pid, {:world_update, %{snapshot | encounters: [encounter]}})
+
+    assert_push_event(view, "habitat", %{
+      encounters: [["SENDER", ^id, :greet, :share_knowledge]],
+      fresh: again
+    })
+
+    refute Enum.any?(again, &(hd(&1) == id))
+  end
+
+  test "long lists start short and expand on request", %{conn: conn} do
+    for i <- 1..14 do
+      {_id, _pid, cleanup} = spawn_test_entity("LONG#{i}")
+      on_exit(cleanup)
+    end
+
+    {:ok, view, html} = live(conn, "/")
+    assert html |> Floki.parse_document!() |> Floki.find(".mind-card") |> length() == 12
+    html = render_click(view, "toggle_expanded", %{})
+    assert html |> Floki.parse_document!() |> Floki.find(".mind-card") |> length() >= 14
   end
 
   test "inject_energy is rate limited per client", %{conn: conn} do
@@ -195,7 +288,7 @@ defmodule EvolvingMindsWeb.WorldLiveTest do
     # ...while the sixth is rejected and the client is told why.
     Process.sleep(100)
     assert energy_of(last_id) <= 75
-    assert List.last(results) =~ "Rate limit reached"
+    assert List.last(results) =~ "That is a lot of food"
   end
 
   test "the event feed tells the story with names", %{conn: conn} do
@@ -221,10 +314,10 @@ defmodule EvolvingMindsWeb.WorldLiveTest do
     {:ok, _view, html} = live(conn, "/")
 
     assert html =~ "Testor was slain by Slayer"
-    assert html =~ "Velna begat Novix (gen 12)"
+    assert html =~ "Velna had a child, Novix, in generation 12"
   end
 
-  test "cards show tribe badges and the header shows the balance bar", %{conn: conn} do
+  test "cards and the key figures name both tribes", %{conn: conn} do
     id = "TRBU-#{System.unique_integer([:positive])}"
     {:ok, pid} = World.spawn_entity(id, name: "Solarian", tribe: :solari)
     WorldPublisher.refresh()
@@ -237,7 +330,6 @@ defmodule EvolvingMindsWeb.WorldLiveTest do
 
     {:ok, _view, html} = live(conn, "/")
 
-    assert html =~ "solari"
     assert html =~ "Solari"
     assert html =~ "Umbra"
   end
@@ -255,7 +347,7 @@ defmodule EvolvingMindsWeb.WorldLiveTest do
 
     {:ok, _view, html} = live(conn, "/")
     assert html =~ "Korvax"
-    assert html =~ String.slice(id, 0, 8)
+    assert html =~ "entity-#{id}"
   end
 
   test "visitors can spawn minds, rate limited with a population cap", %{conn: conn} do
@@ -273,10 +365,10 @@ defmodule EvolvingMindsWeb.WorldLiveTest do
     {:ok, view, _html} = live(conn, "/")
 
     html = render_click(view, "spawn_mind", %{})
-    assert html =~ "A new mind awakens"
+    assert html =~ "You released"
 
     html = render_click(view, "spawn_mind", %{})
-    assert html =~ "A new mind awakens"
+    assert html =~ "You released"
 
     assert eventually(fn ->
              World.get_all_entities()
@@ -287,7 +379,7 @@ defmodule EvolvingMindsWeb.WorldLiveTest do
 
     # Third spawn inside the window hits the limit.
     html = render_click(view, "spawn_mind", %{})
-    assert html =~ "needs a moment"
+    assert html =~ "two minds a minute"
   end
 
   defp energy_of(id) do
