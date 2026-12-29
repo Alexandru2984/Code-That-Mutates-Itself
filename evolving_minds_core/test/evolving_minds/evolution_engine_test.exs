@@ -52,6 +52,31 @@ defmodule EvolvingMinds.EvolutionEngineTest do
     cleanup_new_entities(MapSet.put(before_ids, parent_id))
   end
 
+  test "a tribe that died out returns, so conflict cannot end for good" do
+    before_ids = MapSet.new(World.get_all_entities())
+
+    assert EvolutionEngine.missing_tribes([]) == []
+    assert EvolutionEngine.missing_tribes([%{tribe: :umbra}]) == [:solari]
+    assert EvolutionEngine.missing_tribes([%{tribe: :umbra}, %{tribe: :solari}]) == []
+
+    assert EvolutionEngine.migrate(:solari) == 4
+
+    arrivals =
+      World.get_all_entities()
+      |> Enum.reject(&MapSet.member?(before_ids, &1))
+      |> Enum.map(&StateStore.get_state/1)
+
+    assert length(arrivals) == 4
+    assert Enum.all?(arrivals, &(&1.tribe == :solari and &1.generation == 1))
+
+    assert Enum.any?(
+             EvolvingMinds.GlobalEvents.get_recent_events(5),
+             &(&1.type == :migration and &1.detail =~ "4 Solari wanderers")
+           )
+
+    cleanup_new_entities(before_ids)
+  end
+
   defp cleanup_new_entities(before_ids) do
     for id <- World.get_all_entities(), not MapSet.member?(before_ids, id) do
       case Registry.lookup(EvolvingMinds.EntityRegistry, id) do

@@ -6,6 +6,10 @@ defmodule EvolvingMinds.EvolutionEngine do
   proportional to their current energy, and children inherit jittered
   traits, so selection pressure from the interaction economy actually
   shapes the gene pool.
+
+  Children inherit their parent's tribe and minds never attack their own,
+  so a tribe that dies out could not come back and conflict would end for
+  good. When that happens, wanderers of the missing tribe eventually arrive.
   """
 
   use GenServer
@@ -16,6 +20,10 @@ defmodule EvolvingMinds.EvolutionEngine do
   alias EvolvingMinds.World
 
   @max_population 50
+  @tribes [:solari, :umbra]
+  @migrants 4
+  # A missing tribe returns after about a minute (one evaluation per 10 s).
+  @migration_chance 1 / 6
 
   def max_population, do: @max_population
 
@@ -62,7 +70,15 @@ defmodule EvolvingMinds.EvolutionEngine do
       Logger.debug("Population low. Spawning new entities.")
       World.spawn_entity()
       World.spawn_entity()
-      EvolvingMinds.GlobalEvents.report_event(%{type: :birth, detail: "Population low"})
+
+      EvolvingMinds.GlobalEvents.report_event(%{
+        type: :birth,
+        detail: "New minds emerged as the population ran low"
+      })
+    end
+
+    if :rand.uniform() < @migration_chance do
+      for tribe <- missing_tribes(states), do: migrate(tribe)
     end
 
     if population_size > 0 and population_size < @max_population and :rand.uniform() > 0.5 do
@@ -71,6 +87,27 @@ defmodule EvolvingMinds.EvolutionEngine do
 
     Process.send_after(self(), :evaluate, 10000)
     {:noreply, state}
+  end
+
+  @doc "Tribes with no living member in a populated world."
+  def missing_tribes([]), do: []
+  def missing_tribes(states), do: @tribes -- Enum.map(states, & &1.tribe)
+
+  @doc "Brings in unrelated minds of one tribe, as far as the population cap allows."
+  def migrate(tribe, count \\ @migrants) when tribe in @tribes do
+    arrived =
+      Enum.count(1..count, fn _ -> match?({:ok, _}, World.spawn_entity(tribe: tribe)) end)
+
+    if arrived > 0 do
+      EvolvingMinds.GlobalEvents.report_event(%{
+        type: :migration,
+        detail:
+          "#{arrived} #{tribe |> to_string() |> String.capitalize()} wanderers " <>
+            "arrived from beyond the horizon"
+      })
+    end
+
+    arrived
   end
 
   @doc """
