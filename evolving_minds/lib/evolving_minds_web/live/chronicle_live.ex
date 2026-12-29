@@ -3,7 +3,7 @@ defmodule EvolvingMindsWeb.ChronicleLive do
 
   import EvolvingMindsWeb.Charts
 
-  alias EvolvingMinds.Chronicle
+  alias EvolvingMinds.{Ancestry, Chronicle}
 
   @refresh_ms 60_000
   @ranges %{"hours" => :hours, "week" => :week}
@@ -110,7 +110,10 @@ defmodule EvolvingMindsWeb.ChronicleLive do
           <li :for={moment <- @moments} class={"moment-#{moment.kind}"}>
             <p>
               {moment.text}.
-              <.link :if={moment.mind} navigate={~p"/?#{[mind: moment.mind]}"}>See its record</.link>
+              <.link
+                :if={moment.mind && Ancestry.get(moment.mind)}
+                navigate={~p"/?#{[mind: moment.mind]}"}
+              >See its record</.link>
             </p>
             <local-time datetime={iso(moment.at)}>
               {Calendar.strftime(DateTime.from_unix!(moment.at), "%d %b %H:%M")} UTC

@@ -20,11 +20,17 @@ defmodule EvolvingMindsWeb.PagesLiveTest do
       Chronicle.import(%{
         "minutes" => minutes,
         "quarters" => for(i <- 0..5, do: row(now - i * 900, 20)),
-        "moments" => [[now, "extinction", "The last of the Umbra died", nil]]
+        "moments" => [
+          [now, "legend", "Orla died after 9 kills", "PRUNED"],
+          [now, "extinction", "The last of the Umbra died", nil]
+        ]
       })
 
       {:ok, view, html} = live(conn, "/chronicle")
       assert html =~ "The last of the Umbra died."
+      # Old records leave the ancestry book, and a link to nothing helps nobody.
+      assert html =~ "Orla died after 9 kills."
+      refute html =~ "See its record"
 
       lines =
         html |> Floki.parse_document!() |> Floki.find("#chart-tribes polyline.series-solari")

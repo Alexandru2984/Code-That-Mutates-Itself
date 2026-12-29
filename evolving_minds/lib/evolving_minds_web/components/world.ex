@@ -589,8 +589,8 @@ defmodule EvolvingMindsWeb.WorldComponents do
     >
       <h3>How much longer will {@mind.name} live?</h3>
       <div class="switch" role="group" aria-label="Your prediction">
-        <button type="button" data-guess="short">Under 5 minutes</button>
-        <button type="button" data-guess="medium">5 to 15</button>
+        <button type="button" data-guess="short">Under a minute</button>
+        <button type="button" data-guess="medium">1 to 3 minutes</button>
         <button type="button" data-guess="long">Longer</button>
       </div>
       <p class="fine" data-prediction-note role="status">

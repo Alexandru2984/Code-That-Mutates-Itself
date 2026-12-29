@@ -16,14 +16,14 @@ test('a guess is stored once per living mind and survives a reload', () => {
 
 test('deaths decide guesses by the time that passed since the guess', () => {
   let entries = predict(predict(predict([], guess('A'), 1000), guess('B', 'medium'), 1000), guess('C', 'long'), 1000)
-  entries = resolve(entries, {A: {died_at: 1299}, B: {died_at: 1299}, C: {alive: true}})
-  assert.deepEqual(entries.map(entry => [entry.id, entry.lived]), [['C', undefined], ['B', 299], ['A', 299]])
+  entries = resolve(entries, {A: {died_at: 1059}, B: {died_at: 1059}, C: {alive: true}})
+  assert.deepEqual(entries.map(entry => [entry.id, entry.lived]), [['C', undefined], ['B', 59], ['A', 59]])
   assert.deepEqual(entries.filter(entry => entry.lived !== undefined).map(right), [false, true])
   assert.deepEqual(score(entries), {right: 1, decided: 2, open: 1})
 })
 
 test('boundaries belong to exactly one answer', () => {
-  for (const lived of [0, 299, 300, 899, 900, 5000]) assert.equal(['short', 'medium', 'long'].filter(kind => right({guess: kind, lived})).length, 1)
+  for (const lived of [0, 59, 60, 179, 180, 5000]) assert.equal(['short', 'medium', 'long'].filter(kind => right({guess: kind, lived})).length, 1)
 })
 
 test('records that left the book are dropped, not scored', () => {

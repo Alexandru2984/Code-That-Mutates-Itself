@@ -1,9 +1,11 @@
 // Guesses about how long a mind will live, kept in this browser only.
 export const PREDICTIONS_KEY = 'evolving-minds:predictions:v1'
+// Measured on the live world: half of all minds die within 100 seconds and
+// a quarter live longer than three minutes, so every answer has a real chance.
 export const GUESSES = {
-  short: {label: 'under 5 minutes', from: 0, to: 300},
-  medium: {label: '5 to 15 minutes', from: 300, to: 900},
-  long: {label: 'more than 15 minutes', from: 900, to: Infinity}
+  short: {label: 'under a minute', from: 0, to: 60},
+  medium: {label: '1 to 3 minutes', from: 60, to: 180},
+  long: {label: 'more than 3 minutes', from: 180, to: Infinity}
 }
 const KEPT = 30, PENDING = 20
 
