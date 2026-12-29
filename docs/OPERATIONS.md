@@ -42,6 +42,12 @@ site file. Back up existing files first. Run `sudo nginx -t` before reloading;
 restore the copies if validation fails. Preserve the shared Cloudflare real_ip
 configuration and origin allowlist. Do not modify other domains.
 
+Nginx is shared, and `nginx -t` does not catch everything. A limit zone cannot change
+its key under the same name: the test passes, systemd reports "Reloaded", and Nginx
+then rejects the whole configuration, for every site, until the file is corrected.
+Give a zone with a new key a new name. After every reload check that
+`/var/log/nginx/error.log` has no new `emerg` line and that new worker processes exist.
+
 After deploy check HTTPS `/`, `/tree`, `/chronicle`, `/guide`, `/lab`, `/offline`, `/feed.xml`, `/healthz`, `/robots.txt`, `/sitemap.xml`,
 an unauthenticated `/admin/world`, cookie flags, and an actual LiveView connection.
 Review recent unit logs for snapshot restore errors and restarts. Verify that the
