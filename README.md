@@ -22,8 +22,8 @@ mind, but nothing is evaluated at runtime.
 
 - **Interaction economy**: hawk and dove dynamics with thresholds, so which temper
   pays off depends on who else is alive.
-- **Two tribes**: Solari and Umbra. Minds never attack their own, so an extinct tribe
-  is eventually brought back by wanderers.
+- **Two tribes**: Solari and Umbra. They share births equally. An extinct tribe
+  is brought back by wanderers, because minds never attack their own.
 - **Weather**: abundance, normal and famine change the cost of every action. Visitors
   vote, which tilts the odds of the next draw but never decides it.
 - **Persistence**: population, memories, ancestry, history and records survive

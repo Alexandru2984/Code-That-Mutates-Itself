@@ -122,12 +122,17 @@ defmodule EvolvingMinds.EvolutionEngine do
 
   @doc """
   Spawns a child of a fitness-weighted parent picked from `states`.
+
+  Both tribes have the same chance, whatever their size. Otherwise the smaller
+  one also gets fewer children, and it dies out again within a minute or two.
   Children inherit jittered traits and the parent's generation + 1.
   """
   def reproduce([]), do: :noop
 
   def reproduce(states) do
-    parent = weighted_parent(states)
+    parent =
+      states |> Enum.group_by(& &1[:tribe]) |> Map.values() |> Enum.random() |> weighted_parent()
+
     child_generation = parent.generation + 1
 
     result =
