@@ -12,7 +12,7 @@
 .lab-stage { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.125rem; align-content: start; }
 .lab-stage .heading-row { margin: 0; }
 .lab-canvas-wrap { background: var(--pond); }
-.lab-canvas-wrap canvas { display: block; cursor: pointer; }
+.lab-canvas-wrap canvas { display: block; width: 100%; cursor: pointer; }
 .lab-playback { align-items: center; }
 .speed { display: flex; align-items: center; gap: 0.625rem; flex: 1 1 13rem; }
 .lab-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(6rem, 1fr)); gap: 0.75rem; }

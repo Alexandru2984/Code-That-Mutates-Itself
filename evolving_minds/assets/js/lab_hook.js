@@ -65,7 +65,7 @@ export const EvolutionLab = {
     this.el.querySelector('[data-mind-detail]').textContent=selected?`${selected.name}, ${selected.tribe}, generation ${selected.generation}. Energy ${Math.round(selected.energy)}%, aggression ${Math.round(selected.aggression*100)}%, curiosity ${Math.round(selected.curiosity*100)}%.`:'Tap a creature in the picture or choose it here.';
     this.el.querySelector('[data-lab-events]').replaceChildren(...this.world.events.map(event=>{const li=document.createElement('li');li.textContent=`Step ${event.tick}: ${event.text}`;return li}));
     const canvas=this.canvas,context=this.ctx,rect=canvas.parentElement.getBoundingClientRect(),w=Math.max(rect.width,100),h=window.matchMedia('(max-width:700px)').matches?320:420,dpr=Math.min(window.devicePixelRatio||1,2);
-    canvas.width=w*dpr;canvas.height=h*dpr;canvas.style.width=`${w}px`;canvas.style.height=`${h}px`;context.setTransform(dpr,0,0,dpr,0,0);context.clearRect(0,0,w,h);
+    canvas.width=w*dpr;canvas.height=h*dpr;canvas.style.height=`${h}px`;context.setTransform(dpr,0,0,dpr,0,0);context.clearRect(0,0,w,h);
     const colors=readColors(canvas),size=Math.max(11,Math.min(20,w/42)),looks=new Map()
     context.strokeStyle=context.fillStyle=colors['pond-ink'];context.globalAlpha=.3;context.lineWidth=1;context.beginPath();context.moveTo(w/2,12);context.lineTo(w/2,h-12);context.moveTo(12,h/2);context.lineTo(w-12,h/2);context.stroke();context.globalAlpha=1
     context.font='600 15px Jost, sans-serif';context.textAlign='left';context.fillText('curious',12,22);context.fillText('calm',12,h-10);context.textAlign='right';context.fillText('fierce',w-12,h-10)
