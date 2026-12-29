@@ -99,7 +99,8 @@ they cannot silently be overwritten by a newly seeded world.
 Proposed monitor rules: 3 consecutive readiness failures within 60 seconds;
 snapshot older than 120 seconds; repeated unit restarts; sustained HTTP 429/401
 on admin; unexpected successful admin activity. Route alerts to the VPS owner.
-These are operating targets, not a claim that an external alert service is configured.
+The owner's site monitor already requests the home page every few minutes and reports
+outages. The other rules are targets that nothing outside the application checks yet.
 
 ## Encrypted offsite backup
 

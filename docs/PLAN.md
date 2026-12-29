@@ -150,7 +150,7 @@ first, without inventing anything the simulation does not do.
 | Stage | Result |
 | --- | --- |
 | World | Extinct tribes return, votes tilt the weather, history is measured for seven days, and crashes no longer cost a world or leave ghosts. |
-| Security | Twelve findings from the second audit fixed. See [the audit](SECURITY_AUDIT.md). |
+| Security | All findings of the second audit fixed, in the application and in Nginx. See [the audit](SECURITY_AUDIT.md). |
 | Cleanup | Tailwind, Heroicons, an unused layout, logo, robots file, old digests and a dead backup script removed. The dashboard was split into components, wording and data. |
 | Redesign | The pond as the first screen, creatures drawn from real traits, light and dark themes, a bottom tab bar on phones, new icons and social card. |
 | Features | Chronicle, guide with a meeting calculator, predictions, news about followed minds, shareable portraits, repeated lab runs, public API and Atom feed. |

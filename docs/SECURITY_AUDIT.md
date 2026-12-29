@@ -221,6 +221,8 @@ this branch; it is live only after the next deploy.
 | SEC-16 | Low | The visitor key was a plain hash of the address, which can be reversed by trying all of IPv4. | HMAC with the application secret. |
 | SEC-17 | Low | A refused visitor was sent to a page that connected again, in a loop. | A static "too many visits" page with status 429. |
 | SEC-18 | Low | Unused method override, and a style policy that allowed inline style elements. | Removed. Only style attributes remain allowed, which LiveView needs. |
+| SEC-19 | Medium | The Nginx limits also counted single IPv6 addresses. | The zones are keyed by /64 network. |
+| SEC-20 | Low | Nginx replaced the application's style policy on public pages with a weaker one. | Both now allow style attributes only. |
 | BUG-01 | Medium | After a lost connection, such as a deploy, the browser overwrote the saved watchlist with an empty one. | Nothing is saved until the server has the stored list again. |
 
 Sobelow 0.20.0 reported no high-confidence finding. Its medium and low reports were
@@ -239,9 +241,6 @@ once per visitor key and shift the odds within fixed bounds.
 
 | Priority | Limit | Next step |
 | --- | --- | --- |
-| P1 | No external alerting is connected. | Add a monitor for `/healthz` and choose a channel. |
-| P2 | Nginx limits still count single IPv6 addresses. The application limits do not. | Key the zones on a /64 map. |
-| P2 | The policy that Nginx sets on public pages still allows inline style elements. | Adopt the application's `style-src-attr` form when the file is next installed. |
+| P2 | The owner's site monitor requests the home page every few minutes and reports outages, but nothing watches the age of the snapshot or repeated admin login failures from outside. | Add `/healthz` and a log rule to the same monitor. |
 | P2 | Budgets live in one node, and a distributed attack can exceed them. | Edge rules at Cloudflare. |
-| P3 | Browsers reject the analytics request because its preflight does not allow the header `x-umami-hostname`, so no visit is recorded. | Allow the header on the analytics host. |
 | P3 | The old signing key, revoked in November, is still in the public Git history. | Harmless while revoked. Rewriting history is the owner's decision. |
