@@ -149,7 +149,7 @@ first, without inventing anything the simulation does not do.
 
 | Stage | Result |
 | --- | --- |
-| World | Extinct tribes return, votes tilt the weather, history is measured for seven days, and crashes no longer cost a world or leave ghosts. |
+| World | Births follow the free room, which lifts the live world from about five minds to about twenty. Extinct tribes return, votes tilt the weather, history is measured for seven days, and crashes no longer cost a world or leave ghosts. |
 | Security | All findings of the second audit fixed, in the application and in Nginx. See [the audit](SECURITY_AUDIT.md). |
 | Cleanup | Tailwind, Heroicons, an unused layout, logo, robots file, old digests and a dead backup script removed. The dashboard was split into components, wording and data. |
 | Redesign | The pond as the first screen, creatures drawn from real traits, light and dark themes, a bottom tab bar on phones, new icons and social card. |

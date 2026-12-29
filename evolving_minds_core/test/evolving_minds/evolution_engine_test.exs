@@ -24,6 +24,16 @@ defmodule EvolvingMinds.EvolutionEngineTest do
     cleanup_new_entities(MapSet.new())
   end
 
+  test "an emptier world has more children and a full one has none" do
+    chances = Enum.map(1..50, &EvolutionEngine.birth_chances/1)
+
+    assert hd(chances) == 4
+    assert chances == Enum.sort(chances, :desc)
+    assert Enum.at(chances, 48) == 1
+    assert List.last(chances) == 0
+    assert EvolutionEngine.birth_chances(60) == 0
+  end
+
   test "reproduction spawns a child inheriting the parent's lineage" do
     before_ids = MapSet.new(World.get_all_entities())
     parent_id = "PRNT-#{System.unique_integer([:positive])}"

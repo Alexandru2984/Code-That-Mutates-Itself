@@ -81,13 +81,23 @@ defmodule EvolvingMinds.EvolutionEngine do
       for tribe <- missing_tribes(states), do: migrate(tribe)
     end
 
-    if population_size > 0 and population_size < @max_population and :rand.uniform() > 0.5 do
-      reproduce(states)
+    if population_size > 0 do
+      for _ <- 1..birth_chances(population_size)//1, :rand.uniform() > 0.5, do: reproduce(states)
     end
 
     Process.send_after(self(), :evaluate, 10000)
     {:noreply, state}
   end
+
+  @doc """
+  How many children may be born in one evaluation, each with an even chance.
+
+  Most minds live for one to three minutes, so a single birth every ten
+  seconds could only sustain a handful. The emptier the world, the more room
+  there is for children, which settles it at about twenty minds.
+  """
+  def birth_chances(population) when population >= @max_population, do: 0
+  def birth_chances(population), do: max(div(@max_population - population, 10), 1)
 
   @doc "Tribes with no living member in a populated world."
   def missing_tribes([]), do: []
