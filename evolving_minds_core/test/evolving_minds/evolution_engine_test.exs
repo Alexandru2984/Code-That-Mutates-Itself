@@ -62,6 +62,34 @@ defmodule EvolvingMinds.EvolutionEngineTest do
     cleanup_new_entities(MapSet.put(before_ids, parent_id))
   end
 
+  test "a small tribe has the same chance of a child as a large one" do
+    before_ids = MapSet.new(World.get_all_entities())
+
+    mind = fn id, tribe ->
+      %{
+        id: id,
+        name: id,
+        tribe: tribe,
+        energy: 100,
+        generation: 1,
+        traits: %{aggression: 0.5, curiosity: 0.5}
+      }
+    end
+
+    states = [mind.("LONE", :umbra) | for(i <- 1..19, do: mind.("MANY#{i}", :solari))]
+
+    umbra =
+      Enum.count(1..200, fn _ ->
+        {:ok, child_id, parent_id} = EvolutionEngine.reproduce(states)
+        World.terminate_entity(child_id)
+        parent_id == "LONE"
+      end)
+
+    # Drawn by size alone, about 10 of 200 children would be Umbra.
+    assert umbra in 60..140
+    cleanup_new_entities(before_ids)
+  end
+
   test "a tribe that died out returns, so conflict cannot end for good" do
     before_ids = MapSet.new(World.get_all_entities())
 

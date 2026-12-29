@@ -62,7 +62,38 @@ defmodule EvolvingMinds.ChronicleTest do
       |> Enum.with_index()
       |> Enum.reduce(blank(), fn {n, i}, acc -> Chronicle.observe(acc, minds(n, :solari), i) end)
 
-    assert kinds(state) == ["bottleneck", "bottleneck"]
+    assert kinds(state) == ["bottleneck"]
+
+    later =
+      Enum.reduce([12, 4], hours_later(state, 4), &Chronicle.observe(&2, minds(&1, :solari), 9))
+
+    assert kinds(later) == ["bottleneck", "bottleneck"]
+  end
+
+  test "a tribe that keeps dying out and returning is told as one pair" do
+    both = minds(6, :solari) ++ minds(6, :umbra)
+    churn = List.duplicate([both, minds(12, :solari)], 20) |> Enum.concat()
+    tell = fn state -> Enum.reduce(churn ++ [both], state, &Chronicle.observe(&2, &1, 9)) end
+
+    state = tell.(blank())
+    assert kinds(state) == ["extinction", "return"]
+
+    assert state |> hours_later(4) |> tell.() |> kinds() ==
+             ["extinction", "return", "extinction", "return"]
+  end
+
+  test "a famous name that contains a tribe's name does not hide its return" do
+    both = minds(6, :solari) ++ minds(6, :umbra)
+    gone = Enum.reduce([both, minds(12, :umbra)], blank(), &Chronicle.observe(&2, &1, 9))
+    legend = [System.system_time(:second), "legend", "Solariel, who killed 6, died", "ID"]
+
+    state = Chronicle.observe(%{gone | moments: [legend | gone.moments]}, both, 9)
+    assert kinds(state) == ["extinction", "legend", "return"]
+  end
+
+  defp hours_later(state, hours) do
+    shift = fn [at | rest] -> [at - hours * 3600 | rest] end
+    %{state | moments: Enum.map(state.moments, shift)}
   end
 
   test "famous deaths and records are remembered, ordinary deaths are not" do

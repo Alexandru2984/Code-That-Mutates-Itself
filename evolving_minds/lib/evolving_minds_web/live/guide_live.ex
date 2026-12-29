@@ -86,7 +86,7 @@ defmodule EvolvingMindsWeb.GuideLive do
           Members of the same tribe always greet each other. Towards the other tribe, aggression is the chance of attacking. Now and then a mind changes a little by itself.
         </p>
         <p>
-          While there is room, the strongest have children: the more energy, the better the odds. A child inherits its parent's two numbers with small random changes. If a tribe dies out, a few of its kind eventually wander back in.
+          While there is room, the strongest have children: the more energy, the better the odds. Both tribes get an equal share of the births. A child inherits its parent's two numbers with small random changes. If a tribe dies out, a few of its kind eventually wander back in.
         </p>
       </section>
 
