@@ -109,6 +109,7 @@ defmodule EvolvingMindsWeb.GuideLive do
               id="meeting-aggression"
               name="meeting[aggression]"
               type="range"
+              phx-debounce="80"
               min="0"
               max="100"
               value={Observatory.percent(@traits.aggression)}
@@ -120,6 +121,7 @@ defmodule EvolvingMindsWeb.GuideLive do
               id="meeting-curiosity"
               name="meeting[curiosity]"
               type="range"
+              phx-debounce="80"
               min="0"
               max="100"
               value={Observatory.percent(@traits.curiosity)}

@@ -167,7 +167,7 @@ defmodule EvolvingMindsWeb.WorldLive do
 
   def handle_event("restore_watchlist", %{"ids" => ids}, socket) when is_list(ids) do
     watched = ids |> Enum.take(@max_watched) |> Enum.filter(&Observatory.id?/1) |> Enum.uniq()
-    {:noreply, socket |> assign(:watched, watched) |> list_minds()}
+    {:reply, %{restored: true}, socket |> assign(:watched, watched) |> list_minds()}
   end
 
   def handle_event("only_watched", _, socket),

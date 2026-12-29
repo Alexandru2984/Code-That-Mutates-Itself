@@ -84,5 +84,20 @@ test('the guide and the chronicle answer without leaving the page',async({page})
   await page.goto('/guide');await expect(page.locator('.phx-connected')).toBeVisible();
   await page.locator('#meeting select').selectOption('attack');await page.locator('#meeting input[name="meeting[aggression]"]').fill('80');
   await expect(page.locator('#outcomes')).toContainText('always attacks');
+  // Dragging a slider fires far more events than the server's budget allows.
+  await page.locator('#meeting input[name="meeting[aggression]"]').evaluate(async el=>{for(let i=0;i<200;i++){el.value=i%100;el.dispatchEvent(new Event('input',{bubbles:true}));await new Promise(done=>setTimeout(done,5))}el.value=20;el.dispatchEvent(new Event('input',{bubbles:true}))});
+  await expect(page.locator('#outcomes')).toContainText('runs away');await expect(page.locator('#flash-error')).toHaveCount(0);
   await page.goto('/chronicle');await expect(page.locator('.phx-connected')).toBeVisible();await page.getByRole('button',{name:'Last 7 days'}).click();await expect(page).toHaveURL(/range=week/);
+});
+
+test('followed minds survive a lost connection',async({page})=>{
+  const sockets=[];await page.routeWebSocket(/\/live\/websocket/,socket=>{socket.connectToServer();sockets.push(socket)});
+  const stored=()=>page.evaluate(()=>localStorage.getItem('evolving-minds:watchlist:v1'));
+  await page.goto('/');await expect(page.locator('.phx-connected')).toBeVisible();
+  const card=page.locator('.mind-card').first(),id=(await card.getAttribute('id')).replace('entity-','');
+  await card.locator('.star-button').click();await expect.poll(stored).toBe(JSON.stringify([id]));
+  await sockets[0].close();await expect.poll(()=>sockets.length,{timeout:15_000}).toBeGreaterThan(1);
+  await expect(page.locator('.phx-connected')).toBeVisible();await page.waitForTimeout(500);
+  await expect(page.locator(`#entity-${id} .star-button`)).toHaveAttribute('aria-pressed','true');expect(await stored()).toBe(JSON.stringify([id]));
+  await page.locator(`#entity-${id} .star-button`).click();await expect.poll(stored).toBe('[]');
 });

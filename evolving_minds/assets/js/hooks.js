@@ -8,16 +8,23 @@ export const Watchlist = {
   key: 'evolving-minds:watchlist:v1',
   mounted() {
     this.restore = raw => {
-      try {
-        const ids = JSON.parse(raw || '[]')
-        if (Array.isArray(ids) && ids.length) this.pushEvent('restore_watchlist', {ids: ids.filter(id => typeof id === 'string').slice(0, 12)})
-      } catch (_) { /* Damaged storage never prevents observing. */ }
+      let ids = []
+      try { ids = JSON.parse(raw || '[]') } catch (_) { /* Damaged storage never prevents observing. */ }
+      ids = Array.isArray(ids) ? ids.filter(id => typeof id === 'string').slice(0, 12) : []
+      this.pushEvent('restore_watchlist', {ids}, reply => { this.synced = !!reply?.restored })
     }
     this.restore(storage().getItem(this.key))
     this.onStorage = event => { if (event.key === this.key) this.restore(event.newValue) }
     window.addEventListener('storage', this.onStorage)
   },
-  updated() { try { storage().setItem(this.key, this.el.dataset.watchlist) } catch (_) { /* Private mode. */ } },
+  // A new connection starts with an empty list on the server. Nothing may be
+  // saved until the server knows the stored one again.
+  disconnected() { this.synced = false },
+  reconnected() { this.restore(storage().getItem(this.key)) },
+  updated() {
+    if (!this.synced) return
+    try { storage().setItem(this.key, this.el.dataset.watchlist) } catch (_) { /* Private mode. */ }
+  },
   destroyed() { window.removeEventListener('storage', this.onStorage) }
 }
 
@@ -139,7 +146,10 @@ export const Predictions = {
     }
     this.check = () => {
       const ids = pending(readPredictions(storage())).map(entry => entry.id)
-      if (ids.length) this.pushEvent('fates', {ids}, ({fates}) => {
+      if (ids.length) this.pushEvent('fates', {ids}, reply => {
+        // Over the event budget the server refuses without an answer; the next round asks again.
+        const fates = reply?.fates
+        if (!fates) return
         const before = readPredictions(storage()), after = resolve(before, fates)
         if (JSON.stringify(before) !== JSON.stringify(after)) { writePredictions(storage(), after); this.render() }
       })
