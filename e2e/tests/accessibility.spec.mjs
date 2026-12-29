@@ -15,6 +15,8 @@ for(const path of ['/','/tree','/chronicle','/guide','/lab','/offline','/busy','
     const reports=[],failures=[]
     const scan=async(width,state='default')=>{
       await page.setViewportSize({width,height:900})
+      // Colors in the middle of a transition belong to no theme, so measure the settled page.
+      await page.evaluate(()=>Promise.allSettled(document.getAnimations().filter(a=>a.effect?.getComputedTiming().endTime!==Infinity).map(a=>a.finished)))
       const result=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa']).analyze()
       reports.push({path,width,state,violations:result.violations,incomplete:result.incomplete})
       failures.push(...result.violations.map(rule=>({width,state,rule:rule.id,impact:rule.impact,targets:rule.nodes.map(node=>node.target)})))

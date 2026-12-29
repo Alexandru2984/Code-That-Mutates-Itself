@@ -56,7 +56,9 @@ test('the pond opens a mind on tap, rearranges itself and stays still on request
   await page.emulateMedia({reducedMotion:'reduce'});
   await page.goto('/');await expect(page.locator('.phx-connected')).toBeVisible();const canvas=page.locator('#habitat canvas');await expect(canvas).toBeVisible();
   const picture=()=>canvas.evaluate(el=>el.toDataURL());
-  await page.waitForTimeout(500);const still=await picture();await page.waitForTimeout(700);expect(await picture()).toBe(still);
+  // The first world update and the fonts may still be on their way; after that nothing moves.
+  let still;await expect.poll(async()=>{const before=still;still=await picture();return before===still},{intervals:[1000]}).toBe(true);
+  await page.waitForTimeout(2500);expect(await picture()).toBe(still);
   const temper=page.locator('[data-arrange=temper]');await temper.click();await expect(temper).toHaveAttribute('aria-pressed','true');await expect(page.locator('[data-arrange=roam]')).toHaveAttribute('aria-pressed','false');
   await expect.poll(picture).not.toBe(still);
   // In the temper arrangement the most aggressive mind is the rightmost one, so scan from there.

@@ -222,7 +222,7 @@ export const Habitat = {
     const looking = this.hovered && this.hovered !== mind ? [this.hovered.x - mind.x, this.hovered.y - mind.y] : [mind.vx, mind.vy]
     const length = Math.hypot(...looking) || 1
     this.context.globalAlpha = mind.died ? clamp(1 - (time - mind.died) / 1800, 0, 1) : 1
-    drawCreature(this.context, mind.creature, {x: mind.x + shake, y: mind.y + bob, size: this.size * Math.max(scale, 0.01) * (mind === this.hovered ? 1.15 : 1), energy: mind.died ? 0 : mind.shown, colors: this.colors, look: [looking[0] / length, looking[1] / length], blink: mind.died || (time / 1000 + mind.spread * 40) % 4.6 < 0.13, tilt: clamp(mind.vx / 420, -0.22, 0.22)})
+    drawCreature(this.context, mind.creature, {x: mind.x + shake, y: mind.y + bob, size: this.size * Math.max(scale, 0.01) * (mind === this.hovered ? 1.15 : 1), energy: mind.died ? 0 : mind.shown, colors: this.colors, look: [looking[0] / length, looking[1] / length], blink: mind.died || (!this.still.matches && (time / 1000 + mind.spread * 40) % 4.6 < 0.13), tilt: clamp(mind.vx / 420, -0.22, 0.22)})
     this.context.globalAlpha = 1
   },
 
