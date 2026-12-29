@@ -72,19 +72,17 @@ defmodule EvolvingMinds.MutationEngineTest do
     end
   end
 
-  describe "mutate/3" do
-    test "keeps traits within [0.0, 1.0] across many generations" do
-      initial = %{aggression: 1.0, curiosity: 0.0}
-      source = MutationEngine.generate_behavior(initial)
-      behavior = MutationEngine.compile_behavior(initial)
+  describe "mutate/1" do
+    test "drifts by at most 0.1 and stays within [0.0, 1.0]" do
+      Enum.reduce(1..200, %{aggression: 1.0, curiosity: 0.0}, fn _, traits ->
+        mutated = MutationEngine.mutate(traits)
 
-      Enum.reduce(1..200, {initial, source, behavior}, fn _, {traits, src, fun} ->
-        {new_traits, new_src, new_fun} = MutationEngine.mutate(traits, src, fun)
+        for trait <- [:aggression, :curiosity] do
+          assert mutated[trait] >= 0.0 and mutated[trait] <= 1.0
+          assert abs(mutated[trait] - traits[trait]) <= 0.1 + 1.0e-9
+        end
 
-        assert new_traits.aggression >= 0.0 and new_traits.aggression <= 1.0
-        assert new_traits.curiosity >= 0.0 and new_traits.curiosity <= 1.0
-
-        {new_traits, new_src, new_fun}
+        mutated
       end)
     end
   end

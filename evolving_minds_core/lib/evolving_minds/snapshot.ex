@@ -1,8 +1,22 @@
 defmodule EvolvingMinds.Snapshot do
-  @moduledoc "Validates the complete persisted world before any state is restored."
+  @moduledoc """
+  Validates the complete persisted world, both before any state is restored and
+  before a new snapshot replaces the previous one on disk.
+  """
+
+  alias EvolvingMinds.Chronicle
 
   @max_bytes 4_000_000
   @actions [:attack, :greet, :share_knowledge]
+
+  @doc "Serializes a snapshot, refusing anything `read/1` would reject at boot."
+  def encode(snapshot) do
+    binary = :erlang.term_to_binary(snapshot)
+
+    if valid?(snapshot) and byte_size(binary) <= @max_bytes,
+      do: {:ok, binary},
+      else: {:error, :invalid_snapshot}
+  end
 
   def read(path) do
     with {:ok, file} <- File.open(path, [:read, :binary]) do
@@ -43,7 +57,9 @@ defmodule EvolvingMinds.Snapshot do
       bounded_list?(memories, 50, &memory?/1) and
       Enum.all?(memories, fn {id, _} -> Enum.any?(entities, &(&1.id == id)) end) and
       bounded_list?(Map.get(snapshot, :ancestry, []), 2000, &ancestor?/1) and
-      stats?(Map.get(snapshot, :all_time, %{})) and data?(snapshot, 0)
+      stats?(Map.get(snapshot, :all_time, %{})) and
+      Chronicle.valid?(Map.get(snapshot, Chronicle.snapshot_key(), %{})) and
+      data?(snapshot, 0)
   end
 
   defp valid?(_), do: false

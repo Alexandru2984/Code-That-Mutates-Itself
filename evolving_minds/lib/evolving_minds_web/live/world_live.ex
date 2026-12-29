@@ -1084,7 +1084,7 @@ defmodule EvolvingMindsWeb.WorldLive do
               class="heuristic"
               open
             >
-              <summary>Active Heuristic</summary><pre>{@selected.behavior_source}</pre>
+              <summary>Active Heuristic</summary><pre>{EvolvingMinds.MutationEngine.generate_behavior(@selected.traits)}</pre>
             </details><h3>Memory Stream ({length(@selected.memories)})</h3><div class="memory-list">
               <div :for={{type, sender} <- Enum.take(@selected.memories, 30)}>
                 <span>{type}</span><.link patch={~p"/?#{[mind: sender]}"}>← {String.slice(

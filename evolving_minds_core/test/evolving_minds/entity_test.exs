@@ -28,7 +28,6 @@ defmodule EvolvingMinds.EntityTest do
     assert state.energy == 100
     assert state.traits.aggression >= 0.0 and state.traits.aggression <= 1.0
     assert state.traits.curiosity >= 0.0 and state.traits.curiosity <= 1.0
-    assert is_binary(state.behavior_source)
     assert is_function(state.behavior_fn, 1)
     assert state.generation == 1
     assert state.parent_id == nil

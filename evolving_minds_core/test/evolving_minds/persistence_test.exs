@@ -107,6 +107,63 @@ defmodule EvolvingMinds.PersistenceTest do
     assert_raise ArgumentError, fn -> String.to_existing_atom(atom) end
   end
 
+  test "an empty world never replaces the last good snapshot", %{tmp: tmp} do
+    keep = "KEEP-#{System.unique_integer([:positive])}"
+    {:ok, _} = World.spawn_entity(keep)
+    assert :ok = Persistence.save_now()
+    good = File.read!(tmp)
+
+    for id <- World.get_all_entities(),
+        {pid, _} <- Registry.lookup(EvolvingMinds.EntityRegistry, id) do
+      DynamicSupervisor.terminate_child(EvolvingMinds.EntitySupervisor, pid)
+    end
+
+    assert eventually(fn -> StateStore.get_all_states() == [] end)
+    assert Persistence.save_now() == {:error, :empty_world}
+    assert File.read!(tmp) == good
+  end
+
+  test "data that would be refused at boot is not written", %{tmp: tmp} do
+    id = "GOOD-#{System.unique_integer([:positive])}"
+    {:ok, pid} = World.spawn_entity(id)
+    on_exit(fn -> DynamicSupervisor.terminate_child(EvolvingMinds.EntitySupervisor, pid) end)
+    assert :ok = Persistence.save_now()
+    good = File.read!(tmp)
+
+    original = EvolvingMinds.AllTimeStats.export()
+    on_exit(fn -> EvolvingMinds.AllTimeStats.import(original) end)
+    EvolvingMinds.AllTimeStats.import(%{original | births: -1})
+
+    assert Persistence.save_now() == {:error, :invalid_snapshot}
+    assert File.read!(tmp) == good
+  end
+
+  test "a crashed store is refilled from the snapshot instead of erasing history" do
+    id = "HIST-#{System.unique_integer([:positive])}"
+    {:ok, _} = World.spawn_entity(id, name: "Remembered")
+    assert eventually(fn -> EvolvingMinds.Ancestry.get(id) != nil end)
+    assert :ok = Persistence.save_now()
+
+    Application.put_env(:evolving_minds_core, :persistence, true)
+    on_exit(fn -> Application.put_env(:evolving_minds_core, :persistence, false) end)
+
+    ancestry = Process.whereis(EvolvingMinds.Ancestry)
+    persistence = Process.whereis(Persistence)
+    Process.exit(ancestry, :kill)
+
+    assert eventually(fn ->
+             Process.whereis(Persistence) not in [nil, persistence] and
+               :ets.whereis(:ancestry) != :undefined and
+               match?(%{name: "Remembered"}, EvolvingMinds.Ancestry.get(id)) and
+               StateStore.get_state(id) != nil
+           end)
+
+    Application.put_env(:evolving_minds_core, :persistence, false)
+
+    for {pid, _} <- Registry.lookup(EvolvingMinds.EntityRegistry, id),
+        do: DynamicSupervisor.terminate_child(EvolvingMinds.EntitySupervisor, pid)
+  end
+
   defp eventually(fun, attempts \\ 50) do
     cond do
       fun.() ->

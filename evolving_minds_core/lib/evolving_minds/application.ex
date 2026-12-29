@@ -14,6 +14,7 @@ defmodule EvolvingMinds.Application do
         EvolvingMinds.Stats,
         EvolvingMinds.AllTimeStats,
         EvolvingMinds.Ancestry,
+        EvolvingMinds.Chronicle,
         EvolvingMinds.Environment,
         {DynamicSupervisor,
          strategy: :one_for_one,
@@ -25,7 +26,10 @@ defmodule EvolvingMinds.Application do
         EvolvingMinds.Persistence
       ] ++ evolution_children()
 
-    opts = [strategy: :one_for_one, name: EvolvingMinds.Supervisor]
+    # Everything after a store depends on its contents. Restarting only the
+    # crashed store would leave an empty table that the next snapshot persists
+    # over the real world; restarting the rest restores it from disk instead.
+    opts = [strategy: :rest_for_one, name: EvolvingMinds.Supervisor]
     Supervisor.start_link(children, opts)
   end
 
