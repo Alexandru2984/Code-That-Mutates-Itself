@@ -1,6 +1,6 @@
 import {test,expect} from '@playwright/test'
 
-test.use({httpCredentials:{username:'admin',password:'secret',origin:'http://127.0.0.1:4003'}})
+test.use({httpCredentials:{username:'admin',password:'secret',origin:`http://127.0.0.1:${process.env.E2E_PORT||4003}`}})
 
 const cachePaths=page=>page.evaluate(async()=>{
   const paths=[]
@@ -26,8 +26,8 @@ test('prepared lab reloads offline while private pages and live data remain unca
   expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('evolving-minds:lab-library:v2')).entries[0].world.tick)).toBe(1);
   await page.locator('[data-enable-offline]').click();await expect(page.locator('[data-pwa-mode]')).toHaveText('Offline ready',{timeout:40_000})
   await expect.poll(()=>page.evaluate(()=>!!navigator.serviceWorker.controller)).toBe(true)
-  const paths=await cachePaths(page);expect(paths).toContain('/offline');expect(paths).toContain('/manifest.webmanifest');expect(paths).toHaveLength(7)
-  expect(paths.some(path=>['/','/lab','/tree'].includes(path)||/^\/(admin|api|live|healthz)/.test(path))).toBe(false)
+  const paths=await cachePaths(page);expect(paths).toContain('/offline');expect(paths).toContain('/manifest.webmanifest');expect(paths).toHaveLength(9)
+  expect(paths.some(path=>['/','/lab','/tree','/chronicle','/guide'].includes(path)||/^\/(admin|api|live|healthz)/.test(path))).toBe(false)
   const cachedShell=await page.evaluate(async()=>{for(const name of await caches.keys())if(name.startsWith('evolving-minds-offline-'))return(await(await caches.open(name)).match('/offline')).text()})
   expect(cachedShell).not.toContain('data-phx-session');expect(cachedShell).not.toContain('csrf-token')
   expect(await page.evaluate(async()=>[(await fetch('/admin/world')).status,(await fetch('/api/world')).status])).toEqual([200,200]);expect(await cachePaths(page)).toEqual(paths)

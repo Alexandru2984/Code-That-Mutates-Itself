@@ -23,6 +23,24 @@ defmodule EvolvingMinds.StateStoreTest do
     assert eventually(fn -> Memory.get_memories(entity_id) == [] end)
   end
 
+  test "a crashed mind is recorded as dead and stays dead" do
+    id = "crash-mind-#{System.unique_integer([:positive])}"
+    {:ok, pid} = World.spawn_entity(id, name: "Icarus")
+    assert eventually(fn -> EvolvingMinds.Ancestry.get(id) != nil end)
+
+    Process.exit(pid, :kill)
+
+    assert eventually(fn ->
+             match?(
+               %{cause: :crash, died_at: died} when is_integer(died),
+               EvolvingMinds.Ancestry.get(id)
+             )
+           end)
+
+    assert Registry.lookup(EvolvingMinds.EntityRegistry, id) == []
+    assert StateStore.get_state(id) == nil
+  end
+
   test "a new writer takes over an id without being purged by the old writer's death" do
     entity_id = "takeover-test-#{System.unique_integer([:positive])}"
 

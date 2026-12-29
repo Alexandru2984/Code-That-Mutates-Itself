@@ -6,6 +6,10 @@ defmodule EvolvingMinds.EvolutionEngine do
   proportional to their current energy, and children inherit jittered
   traits, so selection pressure from the interaction economy actually
   shapes the gene pool.
+
+  Children inherit their parent's tribe and minds never attack their own,
+  so a tribe that dies out could not come back and conflict would end for
+  good. When that happens, wanderers of the missing tribe eventually arrive.
   """
 
   use GenServer
@@ -16,6 +20,10 @@ defmodule EvolvingMinds.EvolutionEngine do
   alias EvolvingMinds.World
 
   @max_population 50
+  @tribes [:solari, :umbra]
+  @migrants 4
+  # A missing tribe returns after about a minute (one evaluation per 10 s).
+  @migration_chance 1 / 6
 
   def max_population, do: @max_population
 
@@ -62,15 +70,54 @@ defmodule EvolvingMinds.EvolutionEngine do
       Logger.debug("Population low. Spawning new entities.")
       World.spawn_entity()
       World.spawn_entity()
-      EvolvingMinds.GlobalEvents.report_event(%{type: :birth, detail: "Population low"})
+
+      EvolvingMinds.GlobalEvents.report_event(%{
+        type: :birth,
+        detail: "New minds emerged as the population ran low"
+      })
     end
 
-    if population_size > 0 and population_size < @max_population and :rand.uniform() > 0.5 do
-      reproduce(states)
+    if :rand.uniform() < @migration_chance do
+      for tribe <- missing_tribes(states), do: migrate(tribe)
+    end
+
+    if population_size > 0 do
+      for _ <- 1..birth_chances(population_size)//1, :rand.uniform() > 0.5, do: reproduce(states)
     end
 
     Process.send_after(self(), :evaluate, 10000)
     {:noreply, state}
+  end
+
+  @doc """
+  How many children may be born in one evaluation, each with an even chance.
+
+  Most minds live for one to three minutes, so a single birth every ten
+  seconds could only sustain a handful. The emptier the world, the more room
+  there is for children, which settles it at about twenty minds.
+  """
+  def birth_chances(population) when population >= @max_population, do: 0
+  def birth_chances(population), do: max(div(@max_population - population, 10), 1)
+
+  @doc "Tribes with no living member in a populated world."
+  def missing_tribes([]), do: []
+  def missing_tribes(states), do: @tribes -- Enum.map(states, & &1.tribe)
+
+  @doc "Brings in unrelated minds of one tribe, as far as the population cap allows."
+  def migrate(tribe, count \\ @migrants) when tribe in @tribes do
+    arrived =
+      Enum.count(1..count, fn _ -> match?({:ok, _}, World.spawn_entity(tribe: tribe)) end)
+
+    if arrived > 0 do
+      EvolvingMinds.GlobalEvents.report_event(%{
+        type: :migration,
+        detail:
+          "#{arrived} #{tribe |> to_string() |> String.capitalize()} wanderers " <>
+            "arrived from beyond the horizon"
+      })
+    end
+
+    arrived
   end
 
   @doc """

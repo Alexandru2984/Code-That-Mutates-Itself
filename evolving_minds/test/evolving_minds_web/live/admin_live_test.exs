@@ -27,7 +27,7 @@ defmodule EvolvingMindsWeb.AdminLiveTest do
   test "renders god mode with valid credentials", %{conn: conn} do
     {:ok, _view, html} = conn |> authed() |> live("/admin/world")
 
-    assert html =~ "God mode enabled"
+    assert html =~ "World administration"
     assert html =~ "Population"
   end
 

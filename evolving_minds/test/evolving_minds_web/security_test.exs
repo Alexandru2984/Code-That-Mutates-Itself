@@ -76,9 +76,99 @@ defmodule EvolvingMindsWeb.SecurityTest do
     end)
 
     {:ok, first, _} = live(conn, "/")
-    assert render_click(first, "spawn_mind", %{}) =~ "A new mind awakens"
-    assert render_click(first, "spawn_mind", %{}) =~ "A new mind awakens"
+    assert render_click(first, "spawn_mind", %{}) =~ "You released"
+    assert render_click(first, "spawn_mind", %{}) =~ "You released"
     {:ok, second, _} = live(conn, "/")
-    assert render_click(second, "spawn_mind", %{}) =~ "needs a moment"
+    assert render_click(second, "spawn_mind", %{}) =~ "two minds a minute"
+  end
+
+  describe "budget identity" do
+    setup do
+      Application.put_env(:evolving_minds, :trust_local_proxy, true)
+      on_exit(fn -> Application.delete_env(:evolving_minds, :trust_local_proxy) end)
+    end
+
+    defp key_for(ip) do
+      Phoenix.ConnTest.build_conn()
+      |> put_req_header("x-real-ip", ip)
+      |> ClientIdentity.key()
+    end
+
+    test "all addresses of one IPv6 /64 share a budget, other networks do not" do
+      assert key_for("2001:db8:1:2::1") == key_for("2001:db8:1:2:ffff:ffff:ffff:ffff")
+      refute key_for("2001:db8:1:2::1") == key_for("2001:db8:1:3::1")
+      assert key_for("::ffff:198.51.100.7") == key_for("198.51.100.7")
+      refute key_for("198.51.100.7") == key_for("198.51.100.8")
+    end
+
+    test "the key in the readable cookie cannot be reversed by hashing addresses" do
+      ip = {198, 51, 100, 7}
+
+      plain =
+        :crypto.hash(:sha256, :erlang.term_to_binary(ip)) |> Base.url_encode64(padding: false)
+
+      refute key_for("198.51.100.7") == plain
+    end
+  end
+
+  test "a flood of identities cannot lock out new visitors or reset global budgets" do
+    {:ok, limiter} =
+      GenServer.start_link(RateLimiter,
+        name: :"limiter-#{System.unique_integer([:positive])}",
+        max_keys: 20
+      )
+
+    assert RateLimiter.allow?({:global, :spawn}, 1, 60_000, limiter)
+    for i <- 1..500, do: assert(RateLimiter.allow?({:spawn, i}, 1, 60_000, limiter))
+
+    assert RateLimiter.allow?({:spawn, :newcomer}, 1, 60_000, limiter)
+    refute RateLimiter.allow?({:spawn, :newcomer}, 1, 60_000, limiter)
+    refute RateLimiter.allow?({:global, :spawn}, 1, 60_000, limiter)
+    assert map_size(:sys.get_state(limiter).windows) <= 20
+  end
+
+  test "throttled connections land on a page that opens no socket", %{conn: conn} do
+    key = ClientIdentity.key(conn)
+    for _ <- 1..30, do: RateLimiter.allow?({:public_mount, key}, 30, 60_000)
+
+    assert {:error, {:redirect, %{to: "/busy"}}} = live(conn, "/")
+
+    busy = get(conn, "/busy")
+    assert get_resp_header(busy, "retry-after") == ["60"]
+    refute response(busy, 429) =~ "data-phx-session"
+  end
+
+  test "navigation shares the interface budget", %{conn: conn} do
+    {:ok, view, _} = live(conn, "/")
+    key = ClientIdentity.key(conn)
+    for _ <- 1..80, do: RateLimiter.allow?({:ui_events, key}, 80, 10_000)
+    assert render_patch(view, "/?mind=ABCDEF") =~ "Please slow down"
+    refute has_element?(view, "#entity-detail")
+  end
+
+  test "documents forbid inline style blocks and foreign openers", %{conn: conn} do
+    conn = get(conn, "/")
+    [policy] = get_resp_header(conn, "content-security-policy")
+    assert policy =~ "style-src 'self';"
+    assert policy =~ "style-src-attr 'unsafe-inline'"
+    refute policy =~ "script-src 'self' 'unsafe"
+    assert get_resp_header(conn, "cross-origin-opener-policy") == ["same-origin"]
+  end
+
+  test "administrative changes leave an audit trail without addresses", %{conn: conn} do
+    conn = put_req_header(conn, "authorization", "Basic " <> Base.encode64("admin:secret"))
+    {:ok, view, _} = live(conn, "/admin/world")
+    level = Logger.level()
+    Logger.configure(level: :notice)
+    on_exit(fn -> Logger.configure(level: level) end)
+
+    log =
+      ExUnit.CaptureLog.capture_log(fn ->
+        render_click(view, "set_epoch", %{"epoch" => "normal"})
+      end)
+
+    assert log =~ "epoch normal"
+    assert log =~ "Admin action by"
+    refute log =~ conn.remote_ip |> :inet.ntoa() |> to_string()
   end
 end

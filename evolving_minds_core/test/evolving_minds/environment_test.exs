@@ -52,6 +52,33 @@ defmodule EvolvingMinds.EnvironmentTest do
     assert eventually(fn -> StateStore.get_state(id).energy == 92 end)
   end
 
+  test "votes tilt the odds of the next epoch without deciding it" do
+    assert Environment.chances(%{}) == %{abundance: 25, normal: 50, famine: 25}
+
+    one = Environment.chances(%{abundance: 1, normal: 0, famine: 0})
+    assert one == %{abundance: 40, normal: 40, famine: 20}
+
+    crowd = Environment.chances(%{abundance: 10_000, normal: 0, famine: 0})
+    assert crowd.abundance == 70
+    assert crowd.famine == 10
+  end
+
+  test "each voter counts once, can change their mind, and starts over next epoch" do
+    voter = "voter-#{System.unique_integer([:positive])}"
+    assert :ok = Environment.vote(:famine, voter)
+    assert :ok = Environment.vote(:abundance, voter)
+    assert :ok = Environment.vote(:abundance, voter)
+    assert Environment.forecast().votes == %{abundance: 1, normal: 0, famine: 0}
+
+    send(Process.whereis(Environment), :cycle)
+    assert Environment.forecast().votes == %{abundance: 0, normal: 0, famine: 0}
+    assert Environment.current_epoch() in Environment.epochs()
+  end
+
+  test "unknown epochs cannot be voted for" do
+    assert_raise FunctionClauseError, fn -> Environment.vote(:apocalypse, "voter") end
+  end
+
   defp wipe_world do
     for id <- World.get_all_entities() do
       case Registry.lookup(EvolvingMinds.EntityRegistry, id) do

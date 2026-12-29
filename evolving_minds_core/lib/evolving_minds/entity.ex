@@ -24,7 +24,9 @@ defmodule EvolvingMinds.Entity do
   selection pressure is frequency-dependent.
   """
 
-  use GenServer, restart: :transient
+  # A crashed mind dies like any other. Restarting it would resurrect it with
+  # its birth energy, and a crash loop would take the whole population down.
+  use GenServer, restart: :temporary
   require Logger
 
   alias EvolvingMinds.Memory
@@ -70,16 +72,12 @@ defmodule EvolvingMinds.Entity do
     parent_id = Keyword.get(args, :parent_id)
     tribe = Keyword.get(args, :tribe) || Enum.random([:solari, :umbra])
 
-    source_code = MutationEngine.generate_behavior(traits)
-    behavior_fn = MutationEngine.compile_behavior(traits)
-
     state = %{
       id: id,
       name: name,
       tribe: tribe,
       traits: traits,
-      behavior_source: source_code,
-      behavior_fn: behavior_fn,
+      behavior_fn: MutationEngine.compile_behavior(traits),
       # energy/born_at/kills options exist for world restores after restarts
       energy: Keyword.get(args, :energy, 100),
       generation: generation,
@@ -186,8 +184,7 @@ defmodule EvolvingMinds.Entity do
 
     new_state =
       if :rand.uniform() > 0.8 do
-        {new_traits, new_source, new_fn} =
-          MutationEngine.mutate(state.traits, state.behavior_source, state.behavior_fn)
+        new_traits = MutationEngine.mutate(state.traits)
 
         EvolvingMinds.GlobalEvents.report_event(%{
           type: :mutation,
@@ -201,8 +198,7 @@ defmodule EvolvingMinds.Entity do
           traits: new_traits
         })
 
-        Logger.info("Entity #{state.id} mutated.")
-        %{state | traits: new_traits, behavior_source: new_source, behavior_fn: new_fn}
+        %{state | traits: new_traits, behavior_fn: MutationEngine.compile_behavior(new_traits)}
       else
         state
       end
@@ -217,27 +213,32 @@ defmodule EvolvingMinds.Entity do
     end
   end
 
-  # Returns {receiver delta, original sender delta}.
-  defp resolve_interaction(:attack, {:flee, _}), do: {-@flee_damage, @attack_gain}
-  defp resolve_interaction(:attack, {:attack, _}), do: {-@war_damage, -@war_damage}
-  defp resolve_interaction(:attack, _), do: {-@caught_damage, @attack_gain}
+  @doc """
+  Settles one interaction from the receiver's response.
+  Returns `{receiver_delta, sender_delta}`.
+  """
+  def resolve_interaction(type, response)
 
-  defp resolve_interaction(:greet, {:greet, _}), do: {@greet_bonus, @greet_bonus}
-  defp resolve_interaction(:greet, {:share_knowledge, _}), do: {@greet_bonus, @share_bonus}
-  defp resolve_interaction(:greet, {:attack, _}), do: {@betrayal_gain, -@betrayal_damage}
-  defp resolve_interaction(:greet, _), do: {0, 0}
+  def resolve_interaction(:attack, {:flee, _}), do: {-@flee_damage, @attack_gain}
+  def resolve_interaction(:attack, {:attack, _}), do: {-@war_damage, -@war_damage}
+  def resolve_interaction(:attack, _), do: {-@caught_damage, @attack_gain}
 
-  defp resolve_interaction(:share_knowledge, {:share_knowledge, _}),
+  def resolve_interaction(:greet, {:greet, _}), do: {@greet_bonus, @greet_bonus}
+  def resolve_interaction(:greet, {:share_knowledge, _}), do: {@greet_bonus, @share_bonus}
+  def resolve_interaction(:greet, {:attack, _}), do: {@betrayal_gain, -@betrayal_damage}
+  def resolve_interaction(:greet, _), do: {0, 0}
+
+  def resolve_interaction(:share_knowledge, {:share_knowledge, _}),
     do: {@share_bonus, @share_bonus}
 
-  defp resolve_interaction(:share_knowledge, {:greet, _}), do: {@share_bonus, @greet_bonus}
+  def resolve_interaction(:share_knowledge, {:greet, _}), do: {@share_bonus, @greet_bonus}
 
-  defp resolve_interaction(:share_knowledge, {:attack, _}),
+  def resolve_interaction(:share_knowledge, {:attack, _}),
     do: {@betrayal_gain, -@betrayal_damage}
 
-  defp resolve_interaction(:share_knowledge, _), do: {@share_bonus, 0}
+  def resolve_interaction(:share_knowledge, _), do: {@share_bonus, 0}
 
-  defp resolve_interaction(_, _), do: {0, 0}
+  def resolve_interaction(_, _), do: {0, 0}
 
   defp response_type({action, _}) when is_atom(action), do: action
   defp response_type(_), do: :ignore
@@ -269,10 +270,24 @@ defmodule EvolvingMinds.Entity do
 
     if killer_id, do: World.credit_kill(killer_id)
 
+    record_death(state, cause, killer_id, killer_name)
+
+    # State and memory cleanup happens in StateStore, which monitors this
+    # process and purges on :DOWN — the same path crashes take.
+    {:stop, :normal, state}
+  end
+
+  @doc """
+  Publishes a death to the event feed and the history books. Dying minds call
+  it themselves; `EvolvingMinds.StateStore` calls it for minds that crashed.
+  """
+  def record_death(state, cause, killer_id \\ nil, killer_name \\ nil) do
+    now = System.system_time(:second)
+
     EvolvingMinds.GlobalEvents.report_event(%{
       type: :death,
       entity_id: state.id,
-      name: state.name,
+      name: state[:name],
       cause: cause,
       killer_id: killer_id,
       killer_name: killer_name
@@ -280,17 +295,15 @@ defmodule EvolvingMinds.Entity do
 
     :telemetry.execute([:evolving_minds, :entity, :death], %{count: 1}, %{
       id: state.id,
-      name: state.name,
+      name: state[:name],
       cause: cause,
-      generation: state.generation,
-      age: System.system_time(:second) - state.born_at,
+      generation: Map.get(state, :generation, 1),
+      age: now - Map.get(state, :born_at, now),
+      kills: Map.get(state, :kills, 0),
       killer_id: killer_id,
       killer_name: killer_name
     })
 
-    Logger.info("Entity #{state.id} (#{state.name}) died (#{cause}).")
-    # State and memory cleanup happens in StateStore, which monitors this
-    # process and purges on :DOWN — the same path crashes take.
-    {:stop, :normal, state}
+    Logger.debug("Entity #{state.id} died (#{cause}).")
   end
 end

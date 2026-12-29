@@ -10,6 +10,7 @@ defmodule EvolvingMinds.StateStore do
 
   use GenServer
 
+  alias EvolvingMinds.Entity
   alias EvolvingMinds.Memory
 
   def start_link(_) do
@@ -53,17 +54,24 @@ defmodule EvolvingMinds.StateStore do
   end
 
   @impl true
-  def handle_info({:DOWN, ref, :process, _pid, _reason}, state) do
+  def handle_info({:DOWN, ref, :process, _pid, reason}, state) do
     case Map.pop(state.refs, ref) do
       {nil, _refs} ->
         {:noreply, state}
 
       {id, refs} ->
+        # Natural deaths announce themselves before stopping. A crash cannot,
+        # and without this its ancestry record would stay "alive" forever.
+        if crashed?(reason), do: Entity.record_death(get_state(id) || %{id: id}, :crash)
         :ets.delete(:entity_states, id)
         Memory.forget(id)
         {:noreply, %{state | refs: refs, ids: Map.delete(state.ids, id)}}
     end
   end
+
+  defp crashed?(reason) when reason in [:normal, :shutdown, :noproc], do: false
+  defp crashed?({:shutdown, _}), do: false
+  defp crashed?(_), do: true
 
   # Monitor the writer once per entity id so any kind of termination
   # (normal death or crash) triggers a purge.

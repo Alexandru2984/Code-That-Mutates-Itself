@@ -62,29 +62,19 @@ defmodule EvolvingMinds.MutationEngine do
     end
   end
 
-  def mutate(traits, current_source, current_fn) do
-    new_traits = %{
-      aggression: min(1.0, max(0.0, traits.aggression + (:rand.uniform() - 0.5) * 0.2)),
-      curiosity: min(1.0, max(0.0, traits.curiosity + (:rand.uniform() - 0.5) * 0.2))
-    }
-
-    if :rand.uniform() > 0.8 do
-      new_source = generate_behavior(new_traits)
-      {new_traits, new_source, compile_behavior(new_traits)}
-    else
-      # Reuse existing compiled function — no recompilation needed
-      {new_traits, current_source, current_fn}
-    end
-  end
+  @doc "Drifts a living mind's traits by up to ±0.1."
+  def mutate(traits), do: jitter(traits, 0.2)
 
   @doc """
   Jitters inherited traits at birth: children resemble their parent but
   are never identical.
   """
-  def inherit(parent_traits) do
-    %{
-      aggression: min(1.0, max(0.0, parent_traits.aggression + (:rand.uniform() - 0.5) * 0.3)),
-      curiosity: min(1.0, max(0.0, parent_traits.curiosity + (:rand.uniform() - 0.5) * 0.3))
-    }
+  def inherit(parent_traits), do: jitter(parent_traits, 0.3)
+
+  defp jitter(traits, spread) do
+    Map.new([:aggression, :curiosity], fn trait ->
+      drifted = Map.fetch!(traits, trait) + (:rand.uniform() - 0.5) * spread
+      {trait, drifted |> max(0.0) |> min(1.0)}
+    end)
   end
 end

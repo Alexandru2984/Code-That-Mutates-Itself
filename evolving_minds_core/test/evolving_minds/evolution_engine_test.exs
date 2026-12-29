@@ -24,6 +24,16 @@ defmodule EvolvingMinds.EvolutionEngineTest do
     cleanup_new_entities(MapSet.new())
   end
 
+  test "an emptier world has more children and a full one has none" do
+    chances = Enum.map(1..50, &EvolutionEngine.birth_chances/1)
+
+    assert hd(chances) == 4
+    assert chances == Enum.sort(chances, :desc)
+    assert Enum.at(chances, 48) == 1
+    assert List.last(chances) == 0
+    assert EvolutionEngine.birth_chances(60) == 0
+  end
+
   test "reproduction spawns a child inheriting the parent's lineage" do
     before_ids = MapSet.new(World.get_all_entities())
     parent_id = "PRNT-#{System.unique_integer([:positive])}"
@@ -50,6 +60,31 @@ defmodule EvolvingMinds.EvolutionEngineTest do
     assert abs(child.traits.curiosity - parent_traits.curiosity) <= 0.15
 
     cleanup_new_entities(MapSet.put(before_ids, parent_id))
+  end
+
+  test "a tribe that died out returns, so conflict cannot end for good" do
+    before_ids = MapSet.new(World.get_all_entities())
+
+    assert EvolutionEngine.missing_tribes([]) == []
+    assert EvolutionEngine.missing_tribes([%{tribe: :umbra}]) == [:solari]
+    assert EvolutionEngine.missing_tribes([%{tribe: :umbra}, %{tribe: :solari}]) == []
+
+    assert EvolutionEngine.migrate(:solari) == 4
+
+    arrivals =
+      World.get_all_entities()
+      |> Enum.reject(&MapSet.member?(before_ids, &1))
+      |> Enum.map(&StateStore.get_state/1)
+
+    assert length(arrivals) == 4
+    assert Enum.all?(arrivals, &(&1.tribe == :solari and &1.generation == 1))
+
+    assert Enum.any?(
+             EvolvingMinds.GlobalEvents.get_recent_events(5),
+             &(&1.type == :migration and &1.detail =~ "4 Solari wanderers")
+           )
+
+    cleanup_new_entities(before_ids)
   end
 
   defp cleanup_new_entities(before_ids) do

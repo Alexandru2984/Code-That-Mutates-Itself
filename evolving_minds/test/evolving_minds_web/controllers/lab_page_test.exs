@@ -4,7 +4,7 @@ defmodule EvolvingMindsWeb.LabPageTest do
   test "lab renders accessible browser controls without creating shared minds", %{conn: conn} do
     before = MapSet.new(EvolvingMinds.World.get_all_entities())
     html = conn |> get("/lab") |> html_response(200)
-    assert html =~ "Evolution Lab"
+    assert html =~ "Evolution lab"
     refute html =~ ~s(id="offline-context-heading")
     assert html =~ ~s(property="og:image")
     assert html =~ ~s(name="robots" content="index, follow")

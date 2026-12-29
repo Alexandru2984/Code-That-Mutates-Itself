@@ -30,19 +30,14 @@ defmodule EvolvingMinds.Memory do
     end
   end
 
-  def get_top_interactions(limit \\ 5) do
-    :ets.tab2list(:entity_memories)
-    |> Enum.flat_map(fn {id, memories} ->
-      Enum.map(memories, fn {type, sender} ->
-        # Sort to treat both directions as the same social connection.
-        pair = Enum.sort([id, sender])
-        {pair, type}
-      end)
-    end)
-    |> Enum.group_by(fn {pair, _} -> pair end)
-    |> Enum.map(fn {pair, occurrences} ->
-      {pair, length(occurrences)}
-    end)
+  @doc "The most frequent pairs in the retained memories, in either direction."
+  def get_top_interactions(limit) do
+    for(
+      {id, memories} <- :ets.tab2list(:entity_memories),
+      {_type, sender} <- memories,
+      do: Enum.sort([id, sender])
+    )
+    |> Enum.frequencies()
     |> Enum.sort_by(fn {_, count} -> count end, :desc)
     |> Enum.take(limit)
   end

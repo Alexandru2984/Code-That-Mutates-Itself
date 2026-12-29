@@ -1,15 +1,26 @@
 defmodule EvolvingMindsWeb.ErrorHTMLTest do
   use EvolvingMindsWeb.ConnCase, async: true
 
-  # Bring render_to_string/4 for testing custom views
   import Phoenix.Template
 
-  test "renders 404.html" do
-    assert render_to_string(EvolvingMindsWeb.ErrorHTML, "404", "html", []) == "Not Found"
+  test "known errors explain themselves without scripts or a session" do
+    for {status, title} <- [
+          {"404", "Nothing lives here"},
+          {"429", "Too many visits at once"},
+          {"500", "Something broke on our side"}
+        ] do
+      html = render_to_string(EvolvingMindsWeb.ErrorHTML, status, "html", [])
+      assert html =~ title
+      assert html =~ ~s(href="/")
+      refute html =~ "<script"
+    end
   end
 
-  test "renders 500.html" do
-    assert render_to_string(EvolvingMindsWeb.ErrorHTML, "500", "html", []) ==
-             "Internal Server Error"
+  test "other statuses fall back to their standard message" do
+    assert render_to_string(EvolvingMindsWeb.ErrorHTML, "403", "html", []) =~ "Forbidden"
+  end
+
+  test "unknown pages answer 404 with the designed page", %{conn: conn} do
+    assert conn |> get("/no-such-page") |> html_response(404) =~ "Nothing lives here"
   end
 end

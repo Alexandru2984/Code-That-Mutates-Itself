@@ -4,6 +4,8 @@ defmodule EvolvingMindsWeb.Router do
   import Phoenix.LiveDashboard.Router
 
   @secure_browser_headers %{
+    # Inline style attributes position data (bars, meters); inline <style>
+    # blocks stay forbidden.
     "content-security-policy" =>
       "default-src 'self'; " <>
         "base-uri 'self'; " <>
@@ -14,7 +16,8 @@ defmodule EvolvingMindsWeb.Router do
         "img-src 'self' data:; " <>
         "object-src 'none'; " <>
         "script-src 'self'; " <>
-        "style-src 'self' 'unsafe-inline'",
+        "style-src 'self'; style-src-attr 'unsafe-inline'",
+    "cross-origin-opener-policy" => "same-origin",
     "permissions-policy" => "camera=(), microphone=(), geolocation=()",
     "x-frame-options" => "DENY"
   }
@@ -30,7 +33,7 @@ defmodule EvolvingMindsWeb.Router do
     plug EvolvingMindsWeb.CSPNonce
   end
 
-  pipeline :offline_documents do
+  pipeline :static_documents do
     plug :put_secure_browser_headers, @secure_browser_headers
   end
 
@@ -44,6 +47,8 @@ defmodule EvolvingMindsWeb.Router do
     live_session :public, on_mount: [{EvolvingMindsWeb.PublicAccess, :throttle}] do
       live "/", WorldLive
       live "/tree", TreeLive
+      live "/chronicle", ChronicleLive
+      live "/guide", GuideLive
     end
   end
 
@@ -52,15 +57,19 @@ defmodule EvolvingMindsWeb.Router do
 
     get "/healthz", HealthController, :show
     get "/api/world", WorldController, :export
+    get "/api/minds/:id", WorldController, :mind
+    get "/api/chronicle", WorldController, :chronicle
   end
 
   scope "/", EvolvingMindsWeb do
     get "/robots.txt", DiscoveryController, :robots
     get "/sitemap.xml", DiscoveryController, :sitemap
+    get "/feed.xml", DiscoveryController, :feed
   end
 
   scope "/", EvolvingMindsWeb do
-    pipe_through :offline_documents
+    pipe_through :static_documents
+    get "/busy", BusyController, :show
     get "/lab", OfflineController, :show
     get "/offline", OfflineController, :show
     get "/service-worker", OfflineController, :worker

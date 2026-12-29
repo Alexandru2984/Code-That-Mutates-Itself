@@ -51,14 +51,6 @@ defmodule EvolvingMinds.MixProject do
       {:floki, ">= 0.30.0", only: :test},
       {:lazy_html, ">= 0.1.0", only: :test},
       {:esbuild, "~> 0.8", runtime: Mix.env() == :dev},
-      {:tailwind, "~> 0.2", runtime: Mix.env() == :dev},
-      {:heroicons,
-       github: "tailwindlabs/heroicons",
-       tag: "v2.2.0",
-       sparse: "optimized",
-       app: false,
-       compile: false,
-       depth: 1},
       {:phoenix_live_dashboard, "~> 0.8"},
       {:telemetry_metrics, "~> 1.0"},
       {:telemetry_poller, "~> 1.0"},
@@ -77,10 +69,11 @@ defmodule EvolvingMinds.MixProject do
   defp aliases do
     [
       setup: ["deps.get", "assets.setup", "assets.build"],
-      "assets.setup": ["tailwind.install --if-missing", "esbuild.install --if-missing"],
-      "assets.build": ["tailwind evolving_minds", "esbuild evolving_minds"],
+      "assets.setup": ["esbuild.install --if-missing"],
+      "assets.build": ["esbuild evolving_minds"],
+      # Clean first: digests of earlier builds would otherwise pile up in every release.
       "assets.deploy": [
-        "tailwind evolving_minds --minify",
+        "phx.digest.clean --all",
         "esbuild evolving_minds --minify",
         "phx.digest"
       ]

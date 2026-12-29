@@ -42,7 +42,7 @@ site file. Back up existing files first. Run `sudo nginx -t` before reloading;
 restore the copies if validation fails. Preserve the shared Cloudflare real_ip
 configuration and origin allowlist. Do not modify other domains.
 
-After deploy check HTTPS `/`, `/tree`, `/lab`, `/offline`, `/healthz`, `/robots.txt`, `/sitemap.xml`,
+After deploy check HTTPS `/`, `/tree`, `/chronicle`, `/guide`, `/lab`, `/offline`, `/feed.xml`, `/healthz`, `/robots.txt`, `/sitemap.xml`,
 an unauthenticated `/admin/world`, cookie flags, and an actual LiveView connection.
 Review recent unit logs for snapshot restore errors and restarts. Verify that the
 lab has no app session cookie or CSRF/LiveView token and that an offline preparation
@@ -52,7 +52,7 @@ a rewritten four-hour browser TTL. The canonical versioned endpoint now uses
 browser and CDN no-store controls. The legacy .js route is not used by new setups.
 
 Run `python3 deploy/verify-production.py` for repeatable public HTTP checks.
-It checks canonical metadata, security headers, cookie flags on live pages, stateless lab documents, worker/manifest contracts, readiness, discovery
+It checks canonical metadata, the versioned stylesheet, security headers, cookie flags on live pages, stateless lab documents, worker/manifest contracts, readiness, discovery
 and protected paths, without credentials or world mutations. Browser flows are
 covered by `cd e2e && npm test`, against isolated fixtures with persistence disabled.
 
@@ -62,6 +62,15 @@ Nginx preserves the application's CSP for admin so LiveDashboard's response-spec
 nonces reach the browser. Do not replace that policy with a static `script-src 'self'`
 header: its inline bootstrap would stop working. A strict fallback covers responses
 without an application CSP. The browser suite tests a real authenticated dashboard mount.
+
+## Reading the application log
+
+- `World snapshot skipped, previous one kept`: the world was empty or invalid when it
+  should have been saved. The file on disk is still the last good one. Repeated lines
+  mean that the simulation cannot keep minds alive and needs attention.
+- `Admin login rejected for <key>`: a wrong password. The key is a keyed hash of the
+  visitor's network, so lines from the same source can be grouped without an address.
+- `Admin action by <key>`: a pause, resume, weather change, spawn or termination that was carried out.
 
 ## Rollback
 
@@ -90,7 +99,8 @@ they cannot silently be overwritten by a newly seeded world.
 Proposed monitor rules: 3 consecutive readiness failures within 60 seconds;
 snapshot older than 120 seconds; repeated unit restarts; sustained HTTP 429/401
 on admin; unexpected successful admin activity. Route alerts to the VPS owner.
-These are operating targets, not a claim that an external alert service is configured.
+The owner's site monitor already requests the home page every few minutes and reports
+outages. The other rules are targets that nothing outside the application checks yet.
 
 ## Encrypted offsite backup
 

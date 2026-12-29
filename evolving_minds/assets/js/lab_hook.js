@@ -4,6 +4,8 @@ import {downloadText} from './downloads'
 import {refreshPwaPanel} from './pwa_client'
 import {mountFieldwork} from './lab_fieldwork_ui'
 import {mountLibrary} from './lab_library_ui'
+import {mountEnsemble} from './lab_ensemble_ui'
+import {compileCreature,drawCreature,readColors} from './creature.mjs'
 import {createWorld,stepWorld,summarize,restoreWorld,SCENARIOS} from './lab_engine.mjs'
 
 export const EvolutionLab = {
@@ -46,31 +48,38 @@ export const EvolutionLab = {
     this.canvas.addEventListener('click',this.onCanvas);
     this.resize=new ResizeObserver(()=>this.render());this.resize.observe(this.canvas.parentElement);
     this.animate=time=>{if(this.destroyedFlag)return;const delta=Math.min(time-this.last,250);this.last=time;if(this.running&&!document.hidden){this.elapsed+=delta;let changed=false;while(this.elapsed>=1000/this.speed){this.elapsed-=1000/this.speed;stepWorld(this.world);changed=true}if(changed){this.render();this.recovery?.touch()}}else this.elapsed=0;this.frame=requestAnimationFrame(this.animate)};
-    this.history=mountHistory(this);this.library=mountLibrary(this);this.fieldwork=mountFieldwork(this);this.recovery=mountRecovery(this);
-    this.frame=requestAnimationFrame(this.animate);this.render();refreshPwaPanel();this.el.querySelector('fieldset').disabled=false;this.el.inert=false;this.el.setAttribute('aria-busy','false');const startup=document.querySelector('[data-lab-startup]');if(startup)startup.hidden=true;
+    this.looks=new Map();this.dark=matchMedia('(prefers-color-scheme: dark)');this.onScheme=()=>this.render();this.dark.addEventListener('change',this.onScheme);this.ensemble=mountEnsemble(this);this.history=mountHistory(this);this.library=mountLibrary(this);this.fieldwork=mountFieldwork(this);this.recovery=mountRecovery(this);
+    this.frame=requestAnimationFrame(this.animate);this.render();document.fonts?.ready.then(()=>{if(!this.destroyedFlag)this.render()});refreshPwaPanel();this.el.querySelector('fieldset').disabled=false;this.el.inert=false;this.el.setAttribute('aria-busy','false');const startup=document.querySelector('[data-lab-startup]');if(startup)startup.hidden=true;
   },
   render() {
     if(!this.world.entities.length)this.running=false;
     this.fieldwork?.update();this.history?.update();
     const stats=summarize(this.world);
     for(const el of this.el.querySelectorAll('[data-stat]'))el.textContent=stats[el.dataset.stat]??this.world[el.dataset.stat]??0;
-    const play=this.el.querySelector('[data-action=play]');play.disabled=this.world.entities.length===0;this.el.querySelector('[data-action=step]').disabled=this.world.entities.length===0;play.textContent=this.running?'Ⅱ Pause experiment':'▶ Run experiment';play.setAttribute('aria-pressed',String(this.running));
+    const play=this.el.querySelector('[data-action=play]');play.disabled=this.world.entities.length===0;this.el.querySelector('[data-action=step]').disabled=this.world.entities.length===0;play.textContent=this.running?'Pause experiment':'Run experiment';play.setAttribute('aria-pressed',String(this.running));
     for(const input of this.form.querySelectorAll('input[type=range]')){const output=input.closest('label')?.querySelector('output');if(output)output.textContent=input.name==='population'?input.value:`${Math.round(Number(input.value)*100)}%`}
     const ids=this.world.entities.map(e=>e.id).join(',');
-    if(this.inspect.dataset.ids!==ids){this.inspect.replaceChildren(new Option('Choose a mind to inspect',''));for(const e of this.world.entities)this.inspect.add(new Option(`${e.name} · ${e.tribe} · Gen ${e.generation}`,e.id));this.inspect.dataset.ids=ids}
+    if(this.inspect.dataset.ids!==ids){this.inspect.replaceChildren(new Option('Choose a mind to inspect',''));for(const e of this.world.entities)this.inspect.add(new Option(`${e.name}, ${e.tribe}, generation ${e.generation}`,e.id));this.inspect.dataset.ids=ids}
     this.inspect.value=this.selected||'';
     const selected=this.world.entities.find(e=>e.id===this.selected);
-    this.el.querySelector('[data-mind-detail]').textContent=selected?`${selected.name} · ${selected.tribe} · Generation ${selected.generation} · Energy ${Math.round(selected.energy)}% · Aggression ${Math.round(selected.aggression*100)}% · Curiosity ${Math.round(selected.curiosity*100)}%`:'Select a dot or choose a mind above to inspect its traits.';
-    this.el.querySelector('[data-lab-events]').replaceChildren(...this.world.events.map(event=>{const li=document.createElement('li');li.textContent=`Step ${event.tick} · ${event.text}`;return li}));
-    const canvas=this.canvas,context=this.ctx,rect=canvas.parentElement.getBoundingClientRect(),w=Math.max(rect.width,100),h=window.matchMedia('(max-width:700px)').matches?280:360,dpr=Math.min(window.devicePixelRatio||1,2);
-    canvas.width=w*dpr;canvas.height=h*dpr;canvas.style.width=`${w}px`;canvas.style.height=`${h}px`;context.setTransform(dpr,0,0,dpr,0,0);context.clearRect(0,0,w,h);
-    context.strokeStyle='#ffffff12';context.lineWidth=1;context.beginPath();context.moveTo(w/2,0);context.lineTo(w/2,h);context.moveTo(0,h/2);context.lineTo(w,h/2);context.stroke();
-    for(const e of this.world.entities){const x=20+e.aggression*(w-40),y=h-20-e.curiosity*(h-40);context.beginPath();context.arc(x,y,4+e.energy/100*6,0,Math.PI*2);context.fillStyle=e.tribe==='solari'?'#e5bb72':'#c5a3ed';context.globalAlpha=.45+e.energy/180;context.fill();if(e.id===this.selected){context.globalAlpha=1;context.strokeStyle='#eef2ed';context.lineWidth=2;context.stroke()}}
-    context.globalAlpha=1;
+    this.el.querySelector('[data-mind-detail]').textContent=selected?`${selected.name}, ${selected.tribe}, generation ${selected.generation}. Energy ${Math.round(selected.energy)}%, aggression ${Math.round(selected.aggression*100)}%, curiosity ${Math.round(selected.curiosity*100)}%.`:'Tap a creature in the picture or choose it here.';
+    this.el.querySelector('[data-lab-events]').replaceChildren(...this.world.events.map(event=>{const li=document.createElement('li');li.textContent=`Step ${event.tick}: ${event.text}`;return li}));
+    const canvas=this.canvas,context=this.ctx,rect=canvas.parentElement.getBoundingClientRect(),w=Math.max(rect.width,100),h=window.matchMedia('(max-width:700px)').matches?320:420,dpr=Math.min(window.devicePixelRatio||1,2);
+    canvas.width=w*dpr;canvas.height=h*dpr;canvas.style.height=`${h}px`;context.setTransform(dpr,0,0,dpr,0,0);context.clearRect(0,0,w,h);
+    const colors=readColors(canvas),size=Math.max(11,Math.min(20,w/42)),looks=new Map()
+    context.strokeStyle=context.fillStyle=colors['pond-ink'];context.globalAlpha=.3;context.lineWidth=1;context.beginPath();context.moveTo(w/2,12);context.lineTo(w/2,h-12);context.moveTo(12,h/2);context.lineTo(w-12,h/2);context.stroke();context.globalAlpha=1
+    context.font='600 15px Jost, sans-serif';context.textAlign='left';context.fillText('curious',12,22);context.fillText('calm',12,h-10);context.textAlign='right';context.fillText('fierce',w-12,h-10)
+    for(const e of this.world.entities){
+      const look=this.looks.get(e.id)??compileCreature({seed:e.id,tribe:e.tribe,aggression:e.aggression,curiosity:e.curiosity}),x=20+e.aggression*(w-40),y=h-20-e.curiosity*(h-40)
+      looks.set(e.id,look)
+      if(e.id===this.selected){context.beginPath();context.arc(x,y,size*1.6,0,Math.PI*2);context.fillStyle='#fff';context.globalAlpha=.55;context.fill();context.globalAlpha=1}
+      drawCreature(context,look,{x,y,size,energy:e.energy,colors})
+    }
+    this.looks=looks
     canvas.setAttribute('aria-label',`${stats.population} minds on the trait map. Aggression increases rightward, curiosity upward. Use the inspect menu for keyboard access.`);
     this.el.querySelector('[data-extinct]').hidden=this.world.entities.length>0;
   },
   destroyed() {
-    this.destroyedFlag=true;this.history.destroy();this.recovery.destroy();this.library.destroy();this.fieldwork.destroy();cancelAnimationFrame(this.frame);this.resize.disconnect();this.el.removeEventListener('click',this.onClick);this.el.removeEventListener('input',this.onInput);this.form.removeEventListener('submit',this.onSubmit);this.canvas.removeEventListener('click',this.onCanvas);this.inspect.removeEventListener('change',this.onInspect);this.fileInput.removeEventListener('change',this.onFile);
+    this.destroyedFlag=true;this.dark.removeEventListener('change',this.onScheme);this.ensemble.destroy();this.history.destroy();this.recovery.destroy();this.library.destroy();this.fieldwork.destroy();cancelAnimationFrame(this.frame);this.resize.disconnect();this.el.removeEventListener('click',this.onClick);this.el.removeEventListener('input',this.onInput);this.form.removeEventListener('submit',this.onSubmit);this.canvas.removeEventListener('click',this.onCanvas);this.inspect.removeEventListener('change',this.onInspect);this.fileInput.removeEventListener('change',this.onFile);
   }
 }

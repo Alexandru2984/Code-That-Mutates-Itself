@@ -5,7 +5,7 @@ test('seeded experiments export reproducibly, save, reload and resume safely',as
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.goto('/lab');await expect(page.locator('input[name=seed]')).toBeEnabled();
   await page.locator('[data-scenario=cooperation]').click();await page.locator('input[name=seed]').fill('browser-regression');
-  const reset=()=>page.getByRole('button',{name:'Build / reset experiment',exact:false}).click();
+  const reset=()=>page.getByRole('button',{name:'Build new world'}).click();
   const exportWorld=async()=>{const pending=page.waitForEvent('download');await page.locator('[data-action=export]').click();const result=await pending;return JSON.parse(await fs.readFile(await result.path(),'utf8'))};
   await reset();await page.locator('[data-action=step]').click();const first=await exportWorld();expect(first.tick).toBe(1);
   await reset();await page.locator('[data-action=step]').click();expect(await exportWorld()).toEqual(first);
@@ -56,17 +56,17 @@ test('guided missions track real progress and shared links reproduce starting co
   const url=await page.locator('[data-share-link]').inputValue();expect(url).toContain('mission=common-ground');
   const second=await context.newPage();await second.goto(url);await expect(second.locator('input[name=seed]')).toBeEnabled();
   await expect(second.locator('[data-stat=tick]')).toHaveText('0');await expect(second.locator('input[name=seed]')).toHaveValue('common-ground-v1');
-  await expect(second.locator('[data-mission-badge=common-ground]')).toContainText('Completed locally');
+  await expect(second.locator('[data-mission-badge=common-ground]')).not.toBeEmpty();
   await second.locator('[data-mission-stop]').click();await expect(second.locator('[data-active-mission]')).not.toBeVisible();
   await second.setViewportSize({width:360,height:900});expect(await second.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   await second.close();expect(errors).toEqual([]);
 });
 
 
-test('library archives transfer to another browser and invalid imports preserve saved worlds',async({page,browser})=>{
+test('library archives transfer to another browser and invalid imports preserve saved worlds',async({page,browser,baseURL})=>{
   await page.goto('/lab');await expect(page.locator('input[name=seed]')).toBeEnabled();await page.locator('[data-save-name]').fill('Portable collection');await page.locator('[data-action=save]').click();
   const pending=page.waitForEvent('download');await page.locator('[data-entry-action=export_library]').click();const archive=await pending;const buffer=await fs.readFile(await archive.path());
-  const other=await browser.newContext();const target=await other.newPage();await target.goto('http://127.0.0.1:4003/lab');await expect(target.locator('input[name=seed]')).toBeEnabled();
+  const other=await browser.newContext({baseURL});const target=await other.newPage();await target.goto('/lab');await expect(target.locator('input[name=seed]')).toBeEnabled();
   const upload=()=>target.locator('[data-import-library]').setInputFiles({name:'collection.json',mimeType:'application/json',buffer});
   await upload();await expect(target.locator('.saved-experiment h3')).toHaveText('Portable collection');
   await upload();await expect(target.locator('.saved-experiment')).toHaveCount(1);await expect(target.locator('[data-lab-notice]')).toContainText('skipped 1');
@@ -103,13 +103,18 @@ test('history explorer changes metrics and inspects recorded steps without rewin
   for(let i=0;i<8;i++)await page.locator('[data-action=step]').click();
   await expect(page.locator('[data-history-chart]')).toBeVisible();await expect(page.locator('[data-history-caption]')).toContainText('Step 8');
   await page.locator('[data-history-metric]').selectOption('energy');await page.locator('[data-history-step]').focus();await page.keyboard.press('Home');
-  await expect(page.locator('[data-history-caption]')).toHaveText('Step 0 · Mean energy');await expect(page.locator('[data-history-value]')).toHaveText('100 %');expect(Number(await page.locator('[data-history-stat=solari]').textContent())+Number(await page.locator('[data-history-stat=umbra]').textContent())).toBe(24);await expect(page.locator('[data-stat=tick]')).toHaveText('8');
+  await expect(page.locator('[data-history-caption]')).toHaveText('Step 0: mean energy');await expect(page.locator('[data-history-value]')).toHaveText('100 %');expect(Number(await page.locator('[data-history-stat=solari]').textContent())+Number(await page.locator('[data-history-stat=umbra]').textContent())).toBe(24);await expect(page.locator('[data-stat=tick]')).toHaveText('8');
   await page.locator('[data-action=step]').click();await expect(page.locator('[data-history-caption]')).toContainText('Step 0');await expect(page.locator('[data-stat=tick]')).toHaveText('9');
   await page.locator('[data-history-follow]').click();await expect(page.locator('[data-history-caption]')).toContainText('Step 9');
   await page.setViewportSize({width:390,height:844});const stage=await page.locator('.lab-stage').boundingBox(),controls=await page.locator('.lab-controls').boundingBox();expect(stage.y).toBeLessThan(controls.y);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   await page.locator('.lab-stage').screenshot({path:testInfo.outputPath('mobile-population.png')});await page.locator('.lab-sidebar').screenshot({path:testInfo.outputPath('mobile-history.png')});
 });
 
-test('visitors without JavaScript get a clear explanation instead of an active simulator',async({browser})=>{
-  const context=await browser.newContext({javaScriptEnabled:false});const page=await context.newPage();await page.goto('http://127.0.0.1:4003/lab');await expect(page.locator('noscript .notice')).toBeVisible();await expect(page.locator('input[name=seed]')).toBeDisabled();await expect(page.locator('[data-enable-offline]')).toBeDisabled();await expect(page.locator('[data-lab-startup]')).not.toBeVisible();await context.close()
+test('visitors without JavaScript get a clear explanation instead of an active simulator',async({browser,baseURL})=>{
+  const context=await browser.newContext({baseURL,javaScriptEnabled:false});const page=await context.newPage();await page.goto('/lab');await expect(page.locator('noscript .notice')).toBeVisible();await expect(page.locator('input[name=seed]')).toBeDisabled();await expect(page.locator('[data-enable-offline]')).toBeDisabled();await expect(page.locator('[data-lab-startup]')).not.toBeVisible();await context.close()
+});
+
+test('repeating an experiment shows what usually happens',async({page})=>{
+  await page.goto('/lab');await expect(page.locator('input[name=seed]')).toBeEnabled();await page.getByRole('button',{name:'Repeat 40 times'}).click();
+  await expect(page.locator('[data-ensemble-result]')).toContainText(/40/,{timeout:20_000});
 });

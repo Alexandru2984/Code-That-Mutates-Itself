@@ -26,12 +26,13 @@ defmodule EvolvingMindsWeb.TreeLiveTest do
     # Ancestry is fed by async telemetry casts.
     assert eventually(fn -> Ancestry.get(child_id) != nil end)
 
+    EvolvingMindsWeb.Genealogy.page(%{}, fresh: true)
     {:ok, _view, html} = live(conn, "/tree")
 
     assert html =~ "Dynasties"
     assert html =~ "Velnatree"
     assert html =~ "Norixtree"
-    assert html =~ "minds recorded"
+    assert html =~ "The book now holds"
   end
 
   test "dossier lineage chain shows ancestor names", %{conn: conn} do
@@ -41,11 +42,10 @@ defmodule EvolvingMindsWeb.TreeLiveTest do
     assert eventually(fn -> Ancestry.get(child_id) != nil end)
 
     {:ok, view, _html} = live(conn, "/")
-    html = render_click(view, "select_entity", %{"id" => child_id})
+    render_click(view, "select_entity", %{"id" => child_id})
 
-    assert html =~ "Mind Dossier"
-    assert html =~ "Velnaline"
-    assert html =~ "View full genealogy"
+    assert has_element?(view, "#entity-detail .lineage-list", "Velnaline")
+    assert has_element?(view, "#entity-detail a[href='/tree']")
   end
 
   test "family focus combines with filters and invalid identifiers leave it unchanged", %{
@@ -54,6 +54,7 @@ defmodule EvolvingMindsWeb.TreeLiveTest do
     parent = spawn_entity("FMPA", name: "FamilyRoot")
     child = spawn_entity("FMCH", name: "FamilyHeir", parent_id: parent, generation: 2)
     assert eventually(fn -> Ancestry.get(child) != nil end)
+    EvolvingMindsWeb.Genealogy.page(%{}, fresh: true)
     {:ok, view, _html} = live(conn, "/tree")
     render_click(view, "focus_family", %{"id" => parent})
     assert has_element?(view, ".family-focus", "FamilyRoot")

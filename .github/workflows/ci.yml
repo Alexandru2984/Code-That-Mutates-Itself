@@ -51,6 +51,7 @@ jobs:
             ${{ matrix.project }}/_build
           key: ${{ runner.os }}-otp27-elixir1.18-${{ matrix.project }}-${{ hashFiles('**/mix.lock') }}
       - run: mix deps.get --check-locked
+      - run: mix deps.unlock --check-unused
       - run: mix hex.audit
       - name: Check tracked credential files and token patterns
         run: python3 ../deploy/check-tracked-secrets.py
@@ -79,11 +80,18 @@ jobs:
           PORT: '4001'
           SECRET_KEY_BASE: ci-only-placeholder-not-a-production-secret-0123456789abcdefghijklmnopqrstuvwxyz
         run: |
+          fetch() { curl --fail --silent --show-error --max-time 5 -H 'Host: example.test' -H 'X-Forwarded-Proto: https' "http://127.0.0.1:4001$1"; }
           _build/prod/rel/evolving_minds/bin/evolving_minds start &
           release_pid=$!
           trap 'kill "$release_pid" 2>/dev/null || true; wait "$release_pid" || true' EXIT
           for attempt in $(seq 1 30); do
-            if curl --fail --silent --max-time 2 -H 'Host: example.test' -H 'X-Forwarded-Proto: https' http://127.0.0.1:4001/healthz >/dev/null; then
+            if fetch /healthz >/dev/null; then
+              # Readiness alone would also pass if every page or asset were broken.
+              page=$(fetch /)
+              grep -q '<h1' <<<"$page"
+              stylesheet=$(grep -oE '/assets/app-[0-9a-f]{32}\.css' <<<"$page" | head -1)
+              fetch "$stylesheet" | grep -q -- '--pond'
+              for path in /tree /chronicle /guide /lab /offline /feed.xml /sitemap.xml /api/world; do fetch "$path" >/dev/null; done
               exit 0
             fi
             kill -0 "$release_pid" || exit 1

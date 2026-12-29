@@ -141,3 +141,25 @@ pentru navigare și salvare. Misiunea aleasă strânge lista de opțiuni. Testel
 verifică disponibilitatea inputului real, nu a containerului fieldset, și includ
 mesajul pentru JavaScript dezactivat și un update real de service worker cu
 recuperarea experimentului deschis.
+
+## Living pond, 2026-12-29
+
+Goal: a site that is worth watching for a minute and worth coming back to, on a phone
+first, without inventing anything the simulation does not do.
+
+| Stage | Result |
+| --- | --- |
+| World | Births follow the free room, which lifts the live world from about five minds to about twenty. Extinct tribes return, votes tilt the weather, history is measured for seven days, and crashes no longer cost a world or leave ghosts. |
+| Security | All findings of the second audit fixed, in the application and in Nginx. See [the audit](SECURITY_AUDIT.md). |
+| Cleanup | Tailwind, Heroicons, an unused layout, logo, robots file, old digests and a dead backup script removed. The dashboard was split into components, wording and data. |
+| Redesign | The pond as the first screen, creatures drawn from real traits, light and dark themes, a bottom tab bar on phones, new icons and social card. |
+| Features | Chronicle, guide with a meeting calculator, predictions, news about followed minds, shareable portraits, repeated lab runs, public API and Atom feed. |
+| SEO and CI | Own title, description and structured data for five pages, a wider sitemap, a release smoke test that loads real pages and a versioned asset, accessibility scans in both themes. |
+
+### Next ideas, not delivered
+
+- Romanian and English, with a complete catalog.
+- A weekly summary generated from the chronicle.
+- Social images per mind, rendered on the server.
+- Seasons: a yearly reset that keeps a hall of fame of past worlds.
+- Accounts and notifications only after identity, consent and retention are designed.

@@ -29,6 +29,12 @@ defmodule EvolvingMinds.AllTimeStats do
     children_by: %{}
   }
 
+  # Records below these marks fall constantly in a young world and are not news.
+  @notable_generation 10
+  @notable_age 600
+  @notable_kills 5
+  @notable_children 5
+
   # kills_by/children_by are pruned so persisted snapshots stay small.
   @tally_cap 200
   @tally_keep 50
@@ -76,7 +82,7 @@ defmodule EvolvingMinds.AllTimeStats do
     state =
       state
       |> Map.update!(:births, &(&1 + 1))
-      |> Map.update!(:max_generation, &max(&1, Map.get(metadata, :generation, 1)))
+      |> record_generation(Map.get(metadata, :generation, 1), metadata)
       |> record_child(metadata[:parent_id])
 
     {:noreply, state}
@@ -107,12 +113,28 @@ defmodule EvolvingMinds.AllTimeStats do
 
   def handle_cast(_msg, state), do: {:noreply, state}
 
+  defp record_generation(%{max_generation: record} = state, generation, metadata)
+       when generation > record do
+    if generation >= @notable_generation,
+      do: announce("#{metadata[:name]} opened generation #{generation}", metadata[:id])
+
+    %{state | max_generation: generation}
+  end
+
+  defp record_generation(state, _generation, _metadata), do: state
+
+  defp record_oldest(%{oldest: %{age: record}} = state, _id, _name, age) when age <= record,
+    do: state
+
   defp record_oldest(state, id, name, age) do
-    case state.oldest do
-      nil -> %{state | oldest: %{id: id, name: name, age: age}}
-      %{age: record} when age > record -> %{state | oldest: %{id: id, name: name, age: age}}
-      _ -> state
-    end
+    if age >= @notable_age,
+      do: announce("#{name} died as the oldest mind ever, after #{div(age, 60)} minutes", id)
+
+    %{state | oldest: %{id: id, name: name, age: age}}
+  end
+
+  defp announce(text, id) do
+    :telemetry.execute([:evolving_minds, :record, :broken], %{count: 1}, %{text: text, id: id})
   end
 
   defp record_kill(state, nil, _name), do: state
@@ -129,8 +151,18 @@ defmodule EvolvingMinds.AllTimeStats do
 
     most_feared =
       case state.most_feared do
-        %{kills: record} when record >= entry.count -> state.most_feared
-        _ -> %{id: killer_id, name: entry.name, kills: entry.count}
+        %{kills: record} when record >= entry.count ->
+          state.most_feared
+
+        _ ->
+          if entry.count >= @notable_kills,
+            do:
+              announce(
+                "#{entry.name} became the most feared mind ever, with #{entry.count} kills",
+                killer_id
+              )
+
+          %{id: killer_id, name: entry.name, kills: entry.count}
       end
 
     %{state | kills_by: kills_by, most_feared: most_feared}
@@ -149,8 +181,18 @@ defmodule EvolvingMinds.AllTimeStats do
 
     most_prolific =
       case state.most_prolific do
-        %{children: record} when record >= entry.count -> state.most_prolific
-        _ -> %{id: parent_id, name: name, children: entry.count}
+        %{children: record} when record >= entry.count ->
+          state.most_prolific
+
+        _ ->
+          if entry.count >= @notable_children,
+            do:
+              announce(
+                "#{name} became the most prolific parent ever, with #{entry.count} children",
+                parent_id
+              )
+
+          %{id: parent_id, name: name, children: entry.count}
       end
 
     %{state | children_by: children_by, most_prolific: most_prolific}

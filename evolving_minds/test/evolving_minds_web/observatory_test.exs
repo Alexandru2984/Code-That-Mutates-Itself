@@ -17,7 +17,7 @@ defmodule EvolvingMindsWeb.ObservatoryTest do
     entities = List.duplicate(%{generation: 1}, 20) ++ Enum.map(2..14, &%{generation: &1})
     bins = Observatory.generations(entities)
     assert length(bins) == 12
-    assert hd(bins).generation == 3
+    assert hd(bins).label == "3"
     assert Enum.all?(bins, &(&1.height == 100))
   end
 end

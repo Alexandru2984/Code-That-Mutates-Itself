@@ -17,8 +17,7 @@ config :evolving_minds, EvolvingMindsWeb.Endpoint,
   debug_errors: true,
   secret_key_base: "bgMkVVlIlCblz22BsswzvMbspTDcl1HL+neKl/K5KHpT8Lzp1Z8sA9lfrCht2A3Y",
   watchers: [
-    esbuild: {Esbuild, :install_and_run, [:evolving_minds, ~w(--sourcemap=inline --watch)]},
-    tailwind: {Tailwind, :install_and_run, [:evolving_minds, ~w(--watch)]}
+    esbuild: {Esbuild, :install_and_run, [:evolving_minds, ~w(--sourcemap=inline --watch)]}
   ]
 
 # ## SSL Support
@@ -52,9 +51,6 @@ config :evolving_minds, EvolvingMindsWeb.Endpoint,
       ~r"lib/evolving_minds_web/(controllers|live|components)/.*(ex|heex)$"
     ]
   ]
-
-# Enable dev routes for dashboard and mailbox
-config :evolving_minds, dev_routes: true
 
 # Do not include metadata nor timestamps in development logs
 config :logger, :console, format: "[$level] $message\n", level: :info

@@ -14,6 +14,7 @@ defmodule EvolvingMinds.Persistence do
   use GenServer
   require Logger
 
+  alias EvolvingMinds.Chronicle
   alias EvolvingMinds.Environment
   alias EvolvingMinds.Memory
   alias EvolvingMinds.StateStore
@@ -73,6 +74,9 @@ defmodule EvolvingMinds.Persistence do
     Application.get_env(:evolving_minds_core, :snapshot_path, "data/world.snapshot")
   end
 
+  # The last good snapshot is the only copy of the world between backups. It is
+  # replaced only by a complete, restorable one: never by an empty population,
+  # a half-crashed supervision tree, or data that would be refused at boot.
   defp save do
     entities =
       StateStore.get_all_states()
@@ -103,19 +107,38 @@ defmodule EvolvingMinds.Persistence do
       ancestry: EvolvingMinds.Ancestry.export()
     }
 
+    snapshot = Map.put(snapshot, Chronicle.snapshot_key(), Chronicle.export())
     file = path()
     tmp = file <> ".tmp"
 
-    with :ok <- File.mkdir_p(Path.dirname(file)),
-         :ok <- File.write(tmp, :erlang.term_to_binary(snapshot), [:sync]),
+    with :ok <- persistable(entities),
+         {:ok, binary} <- EvolvingMinds.Snapshot.encode(snapshot),
+         :ok <- File.mkdir_p(Path.dirname(file)),
+         :ok <- File.write(tmp, binary, [:sync]),
          :ok <- File.chmod(tmp, 0o600),
          :ok <- File.rename(tmp, file) do
       :ok
     else
       error ->
-        Logger.warning("World snapshot failed: #{inspect(error)}")
+        Logger.warning("World snapshot skipped, previous one kept: #{inspect(error)}")
         error
     end
+  rescue
+    ArgumentError -> store_unavailable()
+  catch
+    :exit, _ -> store_unavailable()
+  end
+
+  defp persistable([]), do: {:error, :empty_world}
+
+  defp persistable(_entities) do
+    if Process.whereis(EvolvingMinds.EntitySupervisor), do: :ok, else: store_unavailable()
+  end
+
+  # A store is restarting: its table or process is briefly gone.
+  defp store_unavailable do
+    Logger.warning("World snapshot skipped, previous one kept: a store is unavailable")
+    {:error, :store_unavailable}
   end
 
   defp restore do
@@ -137,6 +160,7 @@ defmodule EvolvingMinds.Persistence do
         EvolvingMinds.Ancestry.import(ancestry)
       end
 
+      Chronicle.import(Map.get(snapshot, Chronicle.snapshot_key(), %{}))
       Environment.set_epoch(snapshot.epoch)
 
       Logger.info(

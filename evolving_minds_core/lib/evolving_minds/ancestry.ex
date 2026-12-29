@@ -100,8 +100,9 @@ defmodule EvolvingMinds.Ancestry do
       killer_id: nil
     }
 
-    :ets.insert(:ancestry, {record.id, record})
+    # Prune first: a concurrent snapshot must never see more than @cap records.
     prune()
+    :ets.insert(:ancestry, {record.id, record})
     {:noreply, state}
   end
 
@@ -131,7 +132,7 @@ defmodule EvolvingMinds.Ancestry do
   defp prune do
     size = :ets.info(:ancestry, :size)
 
-    if size > @cap do
+    if size >= @cap do
       :ets.tab2list(:ancestry)
       |> Enum.filter(fn {_id, record} -> record.died_at end)
       |> Enum.sort_by(fn {_id, record} -> record.died_at end)

@@ -7,18 +7,14 @@ defmodule EvolvingMinds.Stats do
 
   def init(_) do
     :timer.send_interval(5000, :collect)
-    {:ok, %{history: [], top_interactions: []}}
+    {:ok, []}
   end
 
   def get_history(limit \\ 20) do
     GenServer.call(__MODULE__, {:get_history, limit})
   end
 
-  def get_top_interactions(limit \\ 5) do
-    GenServer.call(__MODULE__, {:get_top_interactions, limit})
-  end
-
-  def handle_info(:collect, state) do
+  def handle_info(:collect, history) do
     entities = EvolvingMinds.StateStore.get_all_states()
 
     avg_aggression = Enum.map(entities, & &1.traits.aggression) |> avg()
@@ -31,17 +27,11 @@ defmodule EvolvingMinds.Stats do
       population: length(entities)
     }
 
-    new_history = Enum.take([data_point | state.history], 100)
-    new_top = EvolvingMinds.Memory.get_top_interactions()
-    {:noreply, %{state | history: new_history, top_interactions: new_top}}
+    {:noreply, Enum.take([data_point | history], 100)}
   end
 
-  def handle_call({:get_history, limit}, _from, state) do
-    {:reply, Enum.take(state.history, limit), state}
-  end
-
-  def handle_call({:get_top_interactions, limit}, _from, state) do
-    {:reply, Enum.take(state.top_interactions, limit), state}
+  def handle_call({:get_history, limit}, _from, history) do
+    {:reply, Enum.take(history, limit), history}
   end
 
   defp avg([]), do: 0.0

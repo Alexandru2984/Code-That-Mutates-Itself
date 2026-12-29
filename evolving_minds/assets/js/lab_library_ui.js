@@ -2,7 +2,7 @@ import {downloadText as download} from './downloads'
 import {readLibrary,saveExperiment,renameExperiment,removeExperiment,undoRemoval,compareExperiments,comparisonCsv,historyCsv,LIBRARY_KEY,exportLibrary,importLibrary,rawLibraryBackup,resetUnreadableLibrary,MAX_ARCHIVE_BYTES} from './lab_library.mjs'
 
 const node=(tag,text,cls)=>{const el=document.createElement(tag);if(text!==undefined)el.textContent=text;if(cls)el.className=cls;return el}
-const button=(text,action,id)=>{const el=node('button',text,'button button-quiet');el.type='button';el.dataset.entryAction=action;if(id)el.dataset.entryId=id;return el}
+const button=(text,action,id)=>{const el=node('button',text,'button');el.type='button';el.dataset.entryAction=action;if(id)el.dataset.entryId=id;return el}
 const percent=n=>`${Math.round(n*100)}%`
 export function mountLibrary(hook){
   const library={entries:[],selected:[],removed:null}
@@ -18,26 +18,26 @@ export function mountLibrary(hook){
     for(const entry of library.entries){
       const article=node('article',undefined,'saved-experiment');article.dataset.savedId=entry.id
       const heading=node('h3',entry.name);article.append(heading)
-      const summary=entry.world,detail=node('p',`Seed ${summary.config.seed} · Step ${summary.tick} · ${summary.entities.length} minds · ${summary.config.epoch}`,'muted');article.append(detail)
+      const summary=entry.world,detail=node('p',`Seed ${summary.config.seed}, step ${summary.tick}, ${summary.entities.length} minds, ${summary.config.epoch} weather`,'quiet');article.append(detail)
       const date=node('small',entry.savedAt?`Saved ${new Date(entry.savedAt).toLocaleString()}`:'Recovered from the earlier browser save');article.append(date)
       const renameRow=node('div',undefined,'saved-rename'),name=node('input');name.type='text';name.value=entry.name;name.maxLength=60;name.dataset.savedName=entry.id;name.setAttribute('aria-label',`Rename ${entry.name}`);renameRow.append(name,button('Rename','rename',entry.id));article.append(renameRow)
-      const actions=node('div',undefined,'saved-actions'),compare=button(library.selected.includes(entry.id)?'✓ Comparing':'+ Compare','compare',entry.id);compare.setAttribute('aria-pressed',String(library.selected.includes(entry.id)));actions.append(button('Load experiment','load',entry.id),compare,button('Remove','remove',entry.id));article.append(actions);list.append(article)
+      const actions=node('div',undefined,'saved-actions'),compare=button('Compare','compare',entry.id);compare.setAttribute('aria-pressed',String(library.selected.includes(entry.id)));actions.append(button('Load experiment','load',entry.id),compare,button('Remove','remove',entry.id));article.append(actions);list.append(article)
     }
     root.querySelector('[data-library-empty]').hidden=library.entries.length>0
     root.querySelector('[data-library-count]').textContent=`${library.entries.length}/6`
     root.querySelector('[data-library-undo]').hidden=!library.removed
     const selected=compareExperiments(library.entries,library.selected),panel=root.querySelector('[data-saved-comparison]');panel.hidden=selected.length===0
     const cards=root.querySelector('[data-comparison-cards]');cards.replaceChildren()
-    const colors=['#b9efd2','#e5bb72','#c5a3ed'],dashes=['','5 2','1 2'];
+    const colors=['var(--series-solari)','var(--series-umbra)','var(--series-third)'],dashes=['','6 3','2 3'];
     const chart=root.querySelector('[data-comparison-chart]');chart.replaceChildren()
     const histories=selected.flatMap(e=>e.world.history),min=Math.min(...histories.map(p=>p.tick)),max=Math.max(...histories.map(p=>p.tick))
     const hasTrace=selected.some(entry=>entry.world.history.length>1);chart.style.display=hasTrace?'':'none'
-    root.querySelector('[data-comparison-axis]').textContent=!selected.length?'':hasTrace?`Step ${min} → ${max} · Population 0–60. Single-point snapshots have no trace.`:'Run and save an experiment after at least one step to draw its population history. Starting values appear in the cards above.'
+    root.querySelector('[data-comparison-axis]').textContent=!selected.length?'':hasTrace?`Population from 0 to 60, steps ${min} to ${max}. Snapshots saved at step zero have no line.`:'Run and save an experiment after at least one step to draw its population history.'
     for(const [index,entry]of selected.entries()){
-      const card=node('article',undefined,'saved-comparison-card'),title=node('h4',entry.name);title.style.color=colors[index];card.append(title)
+      const card=node('article',undefined,'saved-comparison-card'),title=node('h4',entry.name);title.className='key';title.style.setProperty('--key',colors[index]);card.append(title)
       for(const [label,value]of [['Population',entry.summary.population],['Mean energy',`${entry.summary.energy}%`],['Generation',entry.summary.generation],['Aggression',percent(entry.summary.aggression)],['Curiosity',percent(entry.summary.curiosity)],['Births / deaths',`${entry.world.births} / ${entry.world.deaths}`]]){const line=node('p');line.append(node('span',label),node('strong',value));card.append(line)}
       card.append(button('Load this experiment','load',entry.id));cards.append(card)
-      const line=document.createElementNS('http://www.w3.org/2000/svg','polyline');line.setAttribute('points',entry.world.history.map(p=>`${(p.tick-min)*100/Math.max(max-min,1)},${95-p.population/60*85}`).join(' '));line.setAttribute('stroke',colors[index]);line.setAttribute('stroke-dasharray',dashes[index]);line.setAttribute('stroke-width','2');line.setAttribute('fill','none');line.setAttribute('vector-effect','non-scaling-stroke');chart.append(line)
+      const line=document.createElementNS('http://www.w3.org/2000/svg','polyline');line.setAttribute('points',entry.world.history.map(p=>`${(p.tick-min)*100/Math.max(max-min,1)},${95-p.population/60*85}`).join(' '));line.style.stroke=colors[index];line.setAttribute('stroke-dasharray',dashes[index]);line.setAttribute('stroke-width','2');line.setAttribute('fill','none');line.setAttribute('vector-effect','non-scaling-stroke');chart.append(line)
     }
     if(focus){
       let target=focus.name?root.querySelector(`[data-saved-name="${focus.name}"]`):null;
