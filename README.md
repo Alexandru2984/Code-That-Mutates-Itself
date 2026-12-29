@@ -247,3 +247,8 @@ Everything the world knows lives in one versioned snapshot (`data/world.snapshot
   }
 }
 ```
+
+## License
+
+The code is released under the [MIT License](LICENSE). The bundled fonts keep their own
+license, the SIL Open Font License.
