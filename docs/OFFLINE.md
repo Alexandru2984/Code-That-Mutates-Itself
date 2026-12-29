@@ -27,9 +27,9 @@ important experiments. No background notifications or accounts are introduced.
 
 ## Cache boundary
 
-The service worker precaches exactly seven public resources: a dedicated stateless
-HTML shell, the lab JavaScript bundle, CSS, favicon, two installation icons and the
-manifest. Requests use credentials:omit and reject redirects, failed responses,
+The service worker precaches exactly nine public resources: a dedicated stateless
+HTML shell, the lab JavaScript bundle, CSS, two fonts, favicon, two installation icons
+and the manifest. Requests use credentials:omit and reject redirects, failed responses,
 unexpected content types, files over 1 MB and downloads taking more than 15 seconds.
 The shell must carry the matching version marker and must not contain a CSRF or
 LiveView session/static token. The URLs are generated exclusively from server-owned

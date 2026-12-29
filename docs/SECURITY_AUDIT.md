@@ -198,3 +198,50 @@ Acesta este un audit al repository-ului și al integrării sale locale de produc
 Nu reprezintă un pentest distructiv, o certificare sau un audit al întregului VPS,
 al tuturor celorlalte domenii ori al contului Cloudflare. Workflowul GitHub a fost
 configurat și verificat local; nu se afirmă că a rulat deja remote în această sesiune.
+
+## Second audit, 2026-12-29
+
+Scope: all application code, the versioned proxy and deploy files, dependencies and
+read-only requests to the public site. Base revision `df86827`. No load or destructive
+tests were run against production. Status "fixed" means fixed and covered by a test on
+this branch; it is live only after the next deploy.
+
+### Findings
+
+| ID | Severity | Finding | Fix |
+| --- | --- | --- | --- |
+| REL-01 | High | When a store crashed, the next periodic save wrote the empty world over the good snapshot. | Empty or invalid worlds are never saved. Stores restart in dependency order. |
+| REL-02 | High | Births during pruning could push the ancestry over the limit that the loader enforces, so the next start would refuse its own snapshot. | Old records are pruned before a new one is added, and a snapshot that the loader would refuse is never written. |
+| REL-03 | Medium | Minds that died in a crash were never recorded as dead and stayed "alive" in the ancestry book. | The state store records every death it observes. |
+| SEC-11 | Medium | Visitor budgets used full IPv6 addresses. One home network owns 2^64 of them, which made every limit optional. | Budgets apply to the /64 network. |
+| SEC-12 | Medium | A full rate limiter refused every new visitor, so many cheap keys could lock everybody out. | It evicts the entries closest to expiry and never the global budgets. |
+| SEC-13 | Medium | Every genealogy visitor rebuilt and held a private copy of up to 2,000 records. | One shared index, 40 rows a page. |
+| SEC-14 | Medium | URL changes over the live socket were not counted, although each one ran a search. | They use the same event budget. |
+| SEC-15 | Medium | Failed admin logins and admin actions left no trace. | Both are logged with a keyed visitor hash. |
+| SEC-16 | Low | The visitor key was a plain hash of the address, which can be reversed by trying all of IPv4. | HMAC with the application secret. |
+| SEC-17 | Low | A refused visitor was sent to a page that connected again, in a loop. | A static "too many visits" page with status 429. |
+| SEC-18 | Low | Unused method override, and a style policy that allowed inline style elements. | Removed. Only style attributes remain allowed, which LiveView needs. |
+| BUG-01 | Medium | After a lost connection, such as a deploy, the browser overwrote the saved watchlist with an empty one. | Nothing is saved until the server has the stored list again. |
+
+Sobelow 0.20.0 reported no high-confidence finding. Its medium and low reports were
+read one by one: text built and escaped by the server, a fixed path from configuration,
+an origin check that is set at runtime, and a policy set in a plug that the tool does
+not follow. `mix hex.audit` and `npm audit` report nothing.
+
+### New public surface
+
+`/api/minds/:id`, `/api/chronicle` and `/feed.xml` are read-only and expose data that
+the pages already show. The API allows any origin on purpose: answers do not depend on
+the visitor, carry no cookie and share a budget of 30 requests a minute. Votes count
+once per visitor key and shift the odds within fixed bounds.
+
+### Open
+
+| Priority | Limit | Next step |
+| --- | --- | --- |
+| P1 | No external alerting is connected. | Add a monitor for `/healthz` and choose a channel. |
+| P2 | Nginx limits still count single IPv6 addresses. The application limits do not. | Key the zones on a /64 map. |
+| P2 | The policy that Nginx sets on public pages still allows inline style elements. | Adopt the application's `style-src-attr` form when the file is next installed. |
+| P2 | Budgets live in one node, and a distributed attack can exceed them. | Edge rules at Cloudflare. |
+| P3 | Browsers reject the analytics request because its preflight does not allow the header `x-umami-hostname`, so no visit is recorded. | Allow the header on the analytics host. |
+| P3 | The old signing key, revoked in November, is still in the public Git history. | Harmless while revoked. Rewriting history is the owner's decision. |
