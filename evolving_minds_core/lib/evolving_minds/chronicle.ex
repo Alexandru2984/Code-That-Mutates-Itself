@@ -31,6 +31,7 @@ defmodule EvolvingMinds.Chronicle do
   @fields ~w(at population solari umbra energy aggression curiosity generation)a
   @kinds ~w(extinction return record legend bottleneck crowded)
 
+  @retell_after 3 * 3600
   @famous_kills 6
   @famous_children 6
   @famous_age 20 * 60
@@ -197,11 +198,36 @@ defmodule EvolvingMinds.Chronicle do
 
     state =
       Enum.reduce(before -- present, state, fn tribe, acc ->
-        record(acc, "extinction", "The last of the #{name(tribe)} died. Their tribe is gone", nil)
+        if told_recently?(acc, "extinction", name(tribe)),
+          do: acc,
+          else:
+            record(
+              acc,
+              "extinction",
+              "The last of the #{name(tribe)} died. Their tribe is gone",
+              nil
+            )
       end)
 
     Enum.reduce(present -- before, state, fn tribe, acc ->
-      record(acc, "return", "The #{name(tribe)} walk the world again", nil)
+      # Only answers an extinction that was told, so the two always come in pairs.
+      last =
+        Enum.find(acc.moments, fn [_, kind, text, _] ->
+          kind in ["extinction", "return"] and text =~ name(tribe)
+        end)
+
+      if match?([_, "extinction", _, _], last),
+        do: record(acc, "return", "The #{name(tribe)} walk the world again", nil),
+        else: acc
+    end)
+  end
+
+  # A small tribe can come and go many times an hour. That is one story, not twenty.
+  defp told_recently?(state, kind, name) do
+    since = System.system_time(:second) - @retell_after
+
+    Enum.any?(state.moments, fn [at, told, text, _] ->
+      told == kind and at > since and text =~ name
     end)
   end
 
@@ -218,7 +244,9 @@ defmodule EvolvingMinds.Chronicle do
     state =
       case {state.level, level} do
         {previous, :low} when previous not in [nil, :low] ->
-          record(state, "bottleneck", "Only #{count} minds were left alive", nil)
+          if told_recently?(state, "bottleneck", "minds"),
+            do: state,
+            else: record(state, "bottleneck", "Only #{count} minds were left alive", nil)
 
         {previous, :high} when previous not in [nil, :high] ->
           record(state, "crowded", "The world filled up with #{count} living minds", nil)
