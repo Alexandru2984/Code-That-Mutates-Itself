@@ -13,6 +13,7 @@ defmodule EvolvingMindsWeb.WorldLiveTest do
   defp spawn_test_entity(prefix) do
     id = "#{prefix}-#{System.unique_integer([:positive])}"
     {:ok, pid} = World.spawn_entity(id)
+    WorldPublisher.refresh()
 
     on_exit_kill = fn ->
       if Process.alive?(pid) do
@@ -50,7 +51,7 @@ defmodule EvolvingMindsWeb.WorldLiveTest do
 
     {:ok, view, _html} = live(conn, "/")
 
-    send(view.pid, {:world_update, WorldPublisher.snapshot()})
+    send(view.pid, {:world_update, WorldPublisher.refresh()})
     assert render(view) =~ String.slice(id, 0, 8)
   end
 
@@ -64,7 +65,7 @@ defmodule EvolvingMindsWeb.WorldLiveTest do
     DynamicSupervisor.terminate_child(EvolvingMinds.EntitySupervisor, pid)
     assert eventually(fn -> StateStore.get_state(id) == nil end)
 
-    send(view.pid, {:world_update, WorldPublisher.snapshot()})
+    send(view.pid, {:world_update, WorldPublisher.refresh()})
     refute render(view) =~ String.slice(id, 0, 8)
   end
 
@@ -134,7 +135,7 @@ defmodule EvolvingMindsWeb.WorldLiveTest do
     DynamicSupervisor.terminate_child(EvolvingMinds.EntitySupervisor, pid)
     assert eventually(fn -> StateStore.get_state(id) == nil end)
 
-    send(view.pid, {:world_update, WorldPublisher.snapshot()})
+    send(view.pid, {:world_update, WorldPublisher.refresh()})
     assert render(view) =~ "This mind has died"
   end
 
@@ -216,6 +217,7 @@ defmodule EvolvingMindsWeb.WorldLiveTest do
       generation: 12
     })
 
+    WorldPublisher.refresh()
     {:ok, _view, html} = live(conn, "/")
 
     assert html =~ "Testor was slain by Slayer"
@@ -225,6 +227,7 @@ defmodule EvolvingMindsWeb.WorldLiveTest do
   test "cards show tribe badges and the header shows the balance bar", %{conn: conn} do
     id = "TRBU-#{System.unique_integer([:positive])}"
     {:ok, pid} = World.spawn_entity(id, name: "Solarian", tribe: :solari)
+    WorldPublisher.refresh()
 
     on_exit(fn ->
       if Process.alive?(pid) do
@@ -242,6 +245,7 @@ defmodule EvolvingMindsWeb.WorldLiveTest do
   test "cards show the mind's name", %{conn: conn} do
     id = "CNAM-#{System.unique_integer([:positive])}"
     {:ok, pid} = World.spawn_entity(id, name: "Korvax")
+    WorldPublisher.refresh()
 
     on_exit(fn ->
       if Process.alive?(pid) do

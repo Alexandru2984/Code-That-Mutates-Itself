@@ -14,7 +14,9 @@ defmodule EvolvingMindsWeb.Application do
       {DNSCluster, query: Application.get_env(:evolving_minds, :dns_cluster_query) || :ignore},
       {Phoenix.PubSub, name: EvolvingMinds.PubSub},
       EvolvingMindsWeb.RateLimiter,
+      EvolvingMindsWeb.Observers,
       EvolvingMindsWeb.WorldPublisher,
+      EvolvingMindsWeb.Genealogy,
       # Start to serve requests, typically the last entry
       EvolvingMindsWeb.Endpoint
     ]

@@ -26,6 +26,7 @@ defmodule EvolvingMindsWeb.TreeLiveTest do
     # Ancestry is fed by async telemetry casts.
     assert eventually(fn -> Ancestry.get(child_id) != nil end)
 
+    EvolvingMindsWeb.Genealogy.page(%{}, fresh: true)
     {:ok, _view, html} = live(conn, "/tree")
 
     assert html =~ "Dynasties"
@@ -54,6 +55,7 @@ defmodule EvolvingMindsWeb.TreeLiveTest do
     parent = spawn_entity("FMPA", name: "FamilyRoot")
     child = spawn_entity("FMCH", name: "FamilyHeir", parent_id: parent, generation: 2)
     assert eventually(fn -> Ancestry.get(child) != nil end)
+    EvolvingMindsWeb.Genealogy.page(%{}, fresh: true)
     {:ok, view, _html} = live(conn, "/tree")
     render_click(view, "focus_family", %{"id" => parent})
     assert has_element?(view, ".family-focus", "FamilyRoot")

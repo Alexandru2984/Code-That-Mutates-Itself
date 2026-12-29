@@ -8,6 +8,7 @@ defmodule EvolvingMindsWeb.AdminAuth do
   """
 
   import Plug.Conn
+  require Logger
 
   @salt "admin-access-v1"
   @max_age 3600
@@ -31,6 +32,9 @@ defmodule EvolvingMindsWeb.AdminAuth do
             )
 
           if conn.halted do
+            if get_req_header(conn, "authorization") != [],
+              do: Logger.warning("Admin login rejected for #{visitor(conn)}")
+
             conn
           else
             token = Phoenix.Token.sign(EvolvingMindsWeb.Endpoint, @salt, fingerprint(credentials))
@@ -58,7 +62,8 @@ defmodule EvolvingMindsWeb.AdminAuth do
     token = session["admin_access"]
 
     if authorized?(token) do
-      socket = Phoenix.Component.assign(socket, :admin_access, token)
+      visitor = String.slice(session["visitor_key"] || "unknown", 0, 12)
+      socket = Phoenix.Component.assign(socket, admin_access: token, admin_visitor: visitor)
 
       socket =
         Phoenix.LiveView.attach_hook(socket, :admin_events, :handle_event, fn _event,
@@ -85,6 +90,14 @@ defmodule EvolvingMindsWeb.AdminAuth do
       {:halt, Phoenix.LiveView.redirect(socket, to: "/")}
     end
   end
+
+  @doc "Leaves a trace of who changed the shared world. Never logs addresses."
+  def audit(socket, action) do
+    Logger.notice("Admin action by #{socket.assigns.admin_visitor}: #{action}")
+    socket
+  end
+
+  defp visitor(conn), do: conn |> EvolvingMindsWeb.ClientIdentity.key() |> String.slice(0, 12)
 
   defp authorized?(token) when is_binary(token) do
     with [username: user, password: pass] = credentials

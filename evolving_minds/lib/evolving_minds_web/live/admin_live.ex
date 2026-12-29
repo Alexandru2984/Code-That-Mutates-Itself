@@ -6,6 +6,8 @@ defmodule EvolvingMindsWeb.AdminLive do
 
   use EvolvingMindsWeb, :live_view
 
+  import EvolvingMindsWeb.AdminAuth, only: [audit: 2]
+
   alias EvolvingMinds.Environment
   alias EvolvingMinds.Persistence
   alias EvolvingMinds.World
@@ -27,13 +29,13 @@ defmodule EvolvingMindsWeb.AdminLive do
   @impl true
   def handle_event("pause", _params, socket) do
     World.pause()
-    {:noreply, socket |> put_flash(:info, "World paused.") |> refresh()}
+    {:noreply, socket |> audit("pause") |> put_flash(:info, "World paused.") |> refresh()}
   end
 
   @impl true
   def handle_event("resume", _params, socket) do
     World.resume()
-    {:noreply, socket |> put_flash(:info, "World resumed.") |> refresh()}
+    {:noreply, socket |> audit("resume") |> put_flash(:info, "World resumed.") |> refresh()}
   end
 
   @impl true
@@ -41,7 +43,12 @@ defmodule EvolvingMindsWeb.AdminLive do
     case Map.fetch(%{"normal" => :normal, "abundance" => :abundance, "famine" => :famine}, epoch) do
       {:ok, value} ->
         Environment.set_epoch(value)
-        {:noreply, socket |> put_flash(:info, "Epoch set to #{epoch}.") |> refresh()}
+
+        {:noreply,
+         socket
+         |> audit("epoch #{epoch}")
+         |> put_flash(:info, "Epoch set to #{epoch}.")
+         |> refresh()}
 
       :error ->
         {:noreply, put_flash(socket, :error, "Invalid epoch.")}
@@ -55,6 +62,7 @@ defmodule EvolvingMindsWeb.AdminLive do
 
     {:noreply,
      socket
+     |> audit("spawn #{spawned}")
      |> put_flash(:info, "Spawned #{spawned} minds (population limit applies).")
      |> refresh()}
   end
@@ -66,7 +74,11 @@ defmodule EvolvingMindsWeb.AdminLive do
 
     case World.terminate_entity(id) do
       :ok ->
-        {:noreply, socket |> put_flash(:info, "Mind #{id} terminated.") |> refresh()}
+        {:noreply,
+         socket
+         |> audit("terminate #{inspect(id)}")
+         |> put_flash(:info, "Mind #{id} terminated.")
+         |> refresh()}
 
       {:error, :not_found} ->
         {:noreply, put_flash(socket, :error, "No living mind with id #{id}.")}

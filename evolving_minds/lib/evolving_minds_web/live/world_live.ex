@@ -28,7 +28,7 @@ defmodule EvolvingMindsWeb.WorldLive do
         public_controls: Application.get_env(:evolving_minds, :public_controls, false)
       )
       |> stream_configure(:entities, dom_id: &"entity-#{&1.id}")
-      |> apply_snapshot(WorldPublisher.snapshot(), reset: true)
+      |> apply_snapshot(WorldPublisher.current_snapshot(), reset: true)
 
     {:ok, socket, layout: {EvolvingMindsWeb.Layouts, :screen}}
   end
@@ -98,7 +98,7 @@ defmodule EvolvingMindsWeb.WorldLive do
             {:noreply,
              socket
              |> put_flash(:info, "A new mind awakens: #{name}")
-             |> apply_snapshot(WorldPublisher.snapshot())}
+             |> apply_snapshot(WorldPublisher.refresh())}
 
           {:error, :max_children} ->
             {:noreply,
@@ -146,7 +146,11 @@ defmodule EvolvingMindsWeb.WorldLive do
     {:noreply,
      if(paused,
        do: socket,
-       else: apply_snapshot(socket, socket.assigns.latest_snapshot || WorldPublisher.snapshot())
+       else:
+         apply_snapshot(
+           socket,
+           socket.assigns.latest_snapshot || WorldPublisher.current_snapshot()
+         )
      )}
   end
 

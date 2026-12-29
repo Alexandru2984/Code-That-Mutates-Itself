@@ -116,7 +116,7 @@ defmodule EvolvingMindsWeb.Observatory do
   def text(value, max) when is_binary(value), do: value |> String.slice(0, max) |> String.trim()
   def text(_, _), do: ""
   def id?(id), do: is_binary(id) and byte_size(id) in 1..128 and String.valid?(id)
-  defp allowed(value, choices, default), do: if(value in choices, do: value, else: default)
+  def allowed(value, choices, default), do: if(value in choices, do: value, else: default)
   defp status?(e, "thriving"), do: e.energy >= 75
   defp status?(e, "critical"), do: e.energy <= 25
   defp status?(e, "descendants"), do: e.generation > 1

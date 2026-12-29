@@ -12,6 +12,7 @@ defmodule EvolvingMindsWeb.ObservatoryLiveTest do
 
   defp mind(name, opts \\ []) do
     {:ok, pid} = World.spawn_entity([name: name] ++ opts)
+    WorldPublisher.refresh()
     id = World.id_of(pid)
 
     on_exit(fn ->
@@ -51,7 +52,7 @@ defmodule EvolvingMindsWeb.ObservatoryLiveTest do
     render_click(view, "only_watched", %{})
     assert has_element?(view, "#entity-#{id}")
     refute has_element?(view, "#entity-#{other}")
-    send(view.pid, {:world_update, WorldPublisher.snapshot()})
+    send(view.pid, {:world_update, WorldPublisher.refresh()})
     assert has_element?(view, "#entity-#{id} .star-button[aria-pressed=true]")
     render_click(view, "clear_watchlist", %{})
     assert has_element?(view, "#entity-#{other}")
@@ -81,7 +82,7 @@ defmodule EvolvingMindsWeb.ObservatoryLiveTest do
     id = mind("PausedMind")
     {:ok, view, _} = live(conn, "/")
     render_click(view, "toggle_observation", %{})
-    snapshot = WorldPublisher.snapshot()
+    snapshot = WorldPublisher.refresh()
 
     snapshot = %{
       snapshot
@@ -121,7 +122,7 @@ defmodule EvolvingMindsWeb.ObservatoryLiveTest do
     first = mind("NetworkAlpha")
     second = mind("NetworkBeta")
     {:ok, view, _} = live(conn, "/")
-    snapshot = %{WorldPublisher.snapshot() | top_interactions: [{[first, second], 6}]}
+    snapshot = %{WorldPublisher.refresh() | top_interactions: [{[first, second], 6}]}
     send(view.pid, {:world_update, snapshot})
     render_click(view, "set_view", %{"view" => "network"})
     assert has_element?(view, "#social-network .network-node", "NetworkAlpha")
