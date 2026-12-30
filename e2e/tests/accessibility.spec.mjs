@@ -31,7 +31,11 @@ for(const path of ['/','/tree','/chronicle','/guide','/lab','/offline','/busy','
     for(const width of [360,1440])await scan(width)
     await page.emulateMedia({colorScheme:'dark'});await scan(1440,'dark')
     if(path==='/'){
-      for(const view of ['Network','Leaders']){await page.getByRole('button',{name:view,exact:true}).click();await scan(360,view)}
+      for(const view of ['Network','Leaders']){
+        const button=page.getByRole('button',{name:view,exact:true})
+        // The color transition starts with the server's reply, so wait for that before scanning.
+        await button.click();await expect(button).toHaveAttribute('aria-pressed','true');await scan(360,view)
+      }
       await page.getByRole('button',{name:'Minds',exact:true}).click()
       await page.locator('.mind-card').first().locator('h3 a').click();await expect(page.locator('#entity-detail')).toBeVisible();await scan(360,'dark dossier')
       await page.emulateMedia({colorScheme:'light'});await scan(360,'dossier')
